@@ -66,28 +66,24 @@ def on_this_day(memories: list[Memory], today: date | None = None) -> list[Memor
         if md == (today.month, today.day) or (
             md == (2, 29)
             and (today.month, today.day) == (3, 1)
-            and not _is_leap(today.year)
+            and not calendar.isleap(today.year)
         ):
             matches.append(m)
     matches.sort(key=lambda m: m.day)
     return matches
 
 
-def _is_leap(year: int) -> bool:
-    return year % 4 == 0 and (year % 100 != 0 or year % 400 == 0)
-
-
 def next_occurrence(day: date, today: date | None = None) -> date:
     """Next anniversary of `day` (today counts if it matches)."""
     today = today or date.today()
-    for year in (today.year, today.year + 1):
+    for year in (today.year, today.year + 1):  # next year is always >= today
         try:
             candidate = day.replace(year=year)
         except ValueError:  # Feb 29 in a non-leap year
             candidate = date(year, 3, 1)
         if candidate >= today:
             return candidate
-    return day.replace(year=today.year + 1)
+    raise AssertionError("unreachable")
 
 
 def upcoming_anniversaries(
