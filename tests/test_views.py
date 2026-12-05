@@ -7,6 +7,7 @@ ListView bug that blanked the timeline) before the app is ever launched.
 
 from __future__ import annotations
 
+import os
 from datetime import date, timedelta
 
 import flet as ft
@@ -231,3 +232,55 @@ def test_memory_dialog_offers_unknown_current_category(state, make_memory):
     dlg = MemoryDialog(SimpleNamespace(services=[]), state, memory, lambda: None)
 
     assert "Imported" in [o.key for o in dlg.category_dd.options]
+
+
+def _stub_page():
+    from types import SimpleNamespace
+
+    noop = lambda *_: None  # noqa: E731
+    return SimpleNamespace(
+        services=[], pop_dialog=noop, update=noop, show_dialog=noop
+    )
+
+
+def test_memory_dialog_deletes_photo_files_only_when_saved(
+    state, make_memory, sample_png
+):
+    from timecapsule.views.memory_dialog import MemoryDialog
+
+    saved = storage.import_photo(sample_png)
+    memory = make_memory(photos=[saved])
+    state.add(memory)
+
+    dlg = MemoryDialog(_stub_page(), state, memory, lambda: None)
+    dlg.photos.remove(saved)  # what the X on a thumbnail does, minus the UI
+    dlg.removed_photos.append(saved)
+    dlg.added_photos.append(added := storage.import_photo(sample_png))
+    dlg._cancel(None)
+    assert os.path.exists(storage.photo_path(saved))  # cancel keeps saved photos
+    assert not os.path.exists(storage.photo_path(added))  # ...and drops new ones
+
+    dlg = MemoryDialog(_stub_page(), state, memory, lambda: None)
+    dlg.photos.remove(saved)
+    dlg.removed_photos.append(saved)
+    dlg._save(None)
+    assert not os.path.exists(storage.photo_path(saved))
+    assert state.db.list_memories()[0].photos == []
+
+
+def test_memory_dialog_delete_also_drops_photos_added_in_the_dialog(
+    state, make_memory, sample_png
+):
+    from timecapsule.views.memory_dialog import MemoryDialog
+
+    memory = make_memory()
+    state.add(memory)
+    dlg = MemoryDialog(_stub_page(), state, memory, lambda: None)
+    added = storage.import_photo(sample_png)
+    dlg.photos.append(added)
+    dlg.added_photos.append(added)
+
+    dlg._delete()
+
+    assert state.memories == []
+    assert not os.path.exists(storage.photo_path(added))
