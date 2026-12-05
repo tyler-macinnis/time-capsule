@@ -318,17 +318,24 @@ def create_backup(dest: str) -> None:
         }
     finally:
         db.close()
-    # Stored, not deflated: photos are already compressed.
-    with zipfile.ZipFile(dest, "w") as zf:
-        zf.writestr(
-            BACKUP_JSON,
-            json.dumps(data, indent=2, ensure_ascii=False),
-            compress_type=zipfile.ZIP_DEFLATED,
-        )
-        for root, _, files in os.walk(PHOTOS_DIR):
-            for name in files:
-                path = os.path.join(root, name)
-                zf.write(path, os.path.relpath(path, APP_DIR).replace(os.sep, "/"))
+    # Write beside dest, then swap, so a failure never clobbers an older backup.
+    tmp = dest + ".tmp"
+    try:
+        # Stored, not deflated: photos are already compressed.
+        with zipfile.ZipFile(tmp, "w") as zf:
+            zf.writestr(
+                BACKUP_JSON,
+                json.dumps(data, indent=2, ensure_ascii=False),
+                compress_type=zipfile.ZIP_DEFLATED,
+            )
+            for root, _, files in os.walk(PHOTOS_DIR):
+                for name in files:
+                    path = os.path.join(root, name)
+                    zf.write(path, os.path.relpath(path, APP_DIR).replace(os.sep, "/"))
+        os.replace(tmp, dest)
+    finally:
+        if os.path.exists(tmp):
+            os.remove(tmp)
 
 
 def restore_backup(source: str) -> None:
@@ -349,6 +356,11 @@ def restore_backup(source: str) -> None:
                     Memory(**{**m, "day": date.fromisoformat(m["day"])})
                     for m in data["memories"]
                 ]
+                # Photo names become paths we later delete: keep them in photos/.
+                for m in memories:
+                    for n in m.photos:
+                        if os.path.basename(n) != n or n in ("", ".", ".."):
+                            raise ValueError(f"bad photo name {n!r}")
                 # Only our own layout; extractall() itself strips ".." and drives.
                 zf.extractall(
                     staging,
@@ -360,23 +372,18 @@ def restore_backup(source: str) -> None:
                 staged.replace_all(memories, data["categories"], data["settings"])
             finally:
                 staged.close()
-        except (
-            zipfile.BadZipFile,
-            sqlite3.Error,
-            OSError,
-            KeyError,  # includes backup.json missing from the zip
-            TypeError,
-            ValueError,  # includes malformed JSON and bad dates
-            AttributeError,
-        ) as exc:
+        except Exception as exc:  # nothing has changed yet: any failure = bad file
             raise BackupError(str(exc)) from exc
 
+        # A rename fails cleanly if a photo is held open, before anything
+        # changes; finally removes the old photos with the rest of staging.
+        if os.path.isdir(PHOTOS_DIR):
+            os.rename(PHOTOS_DIR, os.path.join(staging, "old_photos"))
         # shortcut: not atomic, a crash between here and the last move leaves
-        # partial data; move the old files aside first if that ever bites.
+        # partial data; move the old DB aside too if that ever bites.
         for suffix in ("", "-wal", "-shm"):
             if os.path.exists(DB_FILE + suffix):
                 os.remove(DB_FILE + suffix)
-        shutil.rmtree(PHOTOS_DIR, ignore_errors=True)
         shutil.move(os.path.join(staging, DB_NAME), DB_FILE)
         staged_photos = os.path.join(staging, PHOTOS_NAME)
         if os.path.isdir(staged_photos):

@@ -16,7 +16,7 @@ from .state import AppState
 from .storage import res_path
 from .theme import accent, apply_theme, set_accent, set_highlight, theme_mode
 from .views.gallery import build_gallery
-from .views.memory_dialog import CategoryManager, MemoryDialog
+from .views.memory_dialog import CategoryManager, MemoryDialog, confirm_delete
 from .views.on_this_day import build_banner, maybe_show_dialog
 from .views.stats import build_stats
 from .views.theme_dialog import ThemeDialog
@@ -197,7 +197,12 @@ class TimeCapsuleApp:
         self.refresh()
 
     def _toggle_theme(self, _) -> None:
-        mode = "light" if self.page.theme_mode == ft.ThemeMode.DARK else "dark"
+        # In System mode, flip what the user actually sees.
+        dark = self.page.theme_mode == ft.ThemeMode.DARK or (
+            self.page.theme_mode == ft.ThemeMode.SYSTEM
+            and self.page.platform_brightness == ft.Brightness.DARK
+        )
+        mode = "light" if dark else "dark"
         self.state.set_setting("theme_mode", mode)
         self.page.theme_mode = theme_mode(mode)
         self.page.update()
@@ -214,25 +219,9 @@ class TimeCapsuleApp:
         MemoryDialog(self.page, self.state, memory, self.refresh).open()
 
     def _confirm_delete_memory(self, memory: Memory) -> None:
-        confirm = ft.AlertDialog(
-            modal=True,
-            title=ft.Text("Delete memory?"),
-            content=ft.Text(f'"{memory.title}" and its photos will be removed.'),
-            actions=[
-                ft.TextButton("Keep it", on_click=lambda _: self.page.pop_dialog()),
-                ft.FilledButton(
-                    "Delete",
-                    style=ft.ButtonStyle(
-                        bgcolor=ft.Colors.ERROR, color=ft.Colors.ON_ERROR
-                    ),
-                    on_click=lambda _: self._delete_memory(memory),
-                ),
-            ],
-        )
-        self.page.show_dialog(confirm)
+        confirm_delete(self.page, memory, lambda: self._delete_memory(memory))
 
     def _delete_memory(self, memory: Memory) -> None:
-        self.page.pop_dialog()
         self.state.remove(memory)
         self.refresh()
         self._snack("Memory deleted")

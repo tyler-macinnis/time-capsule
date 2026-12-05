@@ -45,7 +45,18 @@ def test_backup_round_trip_replaces_everything(db, make_memory, sample_png, tmp_
     assert not os.path.exists(os.path.join(storage.APP_DIR, "restore.tmp"))
 
 
-@pytest.mark.parametrize("kind", ["not_a_zip", "no_json", "junk_json", "bad_date", "future_format"])
+@pytest.mark.parametrize(
+    "kind",
+    [
+        "not_a_zip",
+        "no_json",
+        "junk_json",
+        "deep_json",  # RecursionError, outside the usual error types
+        "bad_date",
+        "future_format",
+        "photo_outside",
+    ],
+)
 def test_restore_rejects_bad_files_and_keeps_data(db, make_memory, tmp_path, kind):
     db.upsert_memory(make_memory(title="Precious"))
     bad = tmp_path / "bad.zip"
@@ -58,6 +69,13 @@ def test_restore_rejects_bad_files_and_keeps_data(db, make_memory, tmp_path, kin
             bad_memory = {"id": "x", "title": "T", "day": "someday"}
             if kind == "junk_json":
                 zf.writestr(storage.BACKUP_JSON, "{not json")
+            elif kind == "deep_json":
+                zf.writestr(storage.BACKUP_JSON, "[" * 100_000)
+            elif kind == "photo_outside":
+                escaping = {**bad_memory, "day": "2020-01-01", "photos": ["../x.jpg"]}
+                zf.writestr(
+                    storage.BACKUP_JSON, json.dumps({**good, "memories": [escaping]})
+                )
             elif kind == "bad_date":
                 zf.writestr(
                     storage.BACKUP_JSON, json.dumps({**good, "memories": [bad_memory]})
@@ -88,3 +106,43 @@ def test_restore_ignores_files_outside_the_backup_layout(db, tmp_path):
 
     assert not os.path.exists(os.path.join(os.path.dirname(storage.APP_DIR), "escaped.txt"))
     assert os.listdir(storage.APP_DIR) == [storage.DB_NAME]
+
+
+def test_restore_that_cannot_move_old_photos_changes_nothing(
+    db, make_memory, sample_png, tmp_path, monkeypatch
+):
+    backup = str(tmp_path / "backup.zip")
+    storage.create_backup(backup)
+    kept = storage.import_photo(sample_png)
+    db.upsert_memory(make_memory(title="Precious", photos=[kept]))
+    db.close()
+
+    def locked(src, dst):  # e.g. a photo held open by antivirus
+        raise PermissionError("in use")
+
+    with monkeypatch.context() as m, pytest.raises(OSError):
+        m.setattr(storage.os, "rename", locked)
+        storage.restore_backup(backup)
+
+    reopened = Database()
+    try:
+        assert [m.title for m in reopened.list_memories()] == ["Precious"]
+    finally:
+        reopened.close()
+    assert os.path.exists(storage.photo_path(kept))
+
+
+def test_failed_backup_keeps_the_previous_file(db, sample_png, tmp_path, monkeypatch):
+    storage.import_photo(sample_png)
+    dest = tmp_path / "backup.zip"
+    dest.write_bytes(b"previous good backup")
+
+    def disk_full(*args, **kwargs):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(zipfile.ZipFile, "write", disk_full)
+    with pytest.raises(OSError):
+        storage.create_backup(str(dest))
+
+    assert dest.read_bytes() == b"previous good backup"
+    assert not os.path.exists(str(dest) + ".tmp")
