@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **Restore** no longer leaves the app unable to save when the chosen zip is
+  unreadable in an unexpected way (for example password-protected); it now
+  says the file is not a backup and changes nothing.
+- **Restore** rejects backups whose photo names point outside the photos
+  folder, so deleting a memory can never delete other files.
+- **Restore** moves the old photos aside before replacing anything, so a
+  photo held open by another program can no longer hide every restored photo.
+- **Backup** writes to a temporary file first, so a failed backup no longer
+  destroys an older backup with the same name.
+- Deleting a memory from its edit dialog now also removes photos added in that
+  same dialog instead of leaving them on disk.
+- The light/dark button now flips what you see when the mode is System.
+
 ## [3.4.0] - 2026-11-18
 
 ### Added in 3.4.0
