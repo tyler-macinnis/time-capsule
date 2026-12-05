@@ -28,6 +28,27 @@ SWATCHES = [
 ]
 
 
+def confirm_delete(page: ft.Page, memory: Memory, on_yes: Callable[[], None]) -> None:
+    """Ask before deleting a memory; on yes, close the prompt and call on_yes."""
+    page.show_dialog(
+        ft.AlertDialog(
+            modal=True,
+            title=ft.Text("Delete memory?"),
+            content=ft.Text(f'"{memory.title}" and its photos will be removed.'),
+            actions=[
+                ft.TextButton("Keep it", on_click=lambda _: page.pop_dialog()),
+                ft.FilledButton(
+                    "Delete",
+                    style=ft.ButtonStyle(
+                        bgcolor=ft.Colors.ERROR, color=ft.Colors.ON_ERROR
+                    ),
+                    on_click=lambda _: (page.pop_dialog(), on_yes()),
+                ),
+            ],
+        )
+    )
+
+
 class MemoryDialog:
     """Modal dialog for creating or editing a memory."""
 
@@ -159,7 +180,7 @@ class MemoryDialog:
                                 icon=ft.Icons.CLOSE,
                                 icon_size=14,
                                 icon_color=ft.Colors.WHITE,
-                                bgcolor=ft.Colors.BLACK54,
+                                bgcolor=ft.Colors.BLACK_54,
                                 on_click=lambda _, n=name: self._remove_photo(n),
                             ),
                             alignment=ft.Alignment.TOP_RIGHT,
@@ -257,26 +278,12 @@ class MemoryDialog:
         self._close()
 
     def _confirm_delete(self, _) -> None:
-        confirm = ft.AlertDialog(
-            modal=True,
-            title=ft.Text("Delete memory?"),
-            content=ft.Text(f'"{self.memory.title}" and its photos will be removed.'),
-            actions=[
-                ft.TextButton("Keep it", on_click=lambda _: self.page.pop_dialog()),
-                ft.FilledButton(
-                    "Delete",
-                    style=ft.ButtonStyle(
-                        bgcolor=ft.Colors.ERROR, color=ft.Colors.ON_ERROR
-                    ),
-                    on_click=lambda _: self._delete(),
-                ),
-            ],
-        )
-        self.page.show_dialog(confirm)
+        confirm_delete(self.page, self.memory, self._delete)
 
     def _delete(self) -> None:
-        self.page.pop_dialog()  # close the confirm dialog
         self.state.remove(self.memory)
+        for name in self.added_photos:  # imported here, not yet saved
+            storage.delete_photo(name)
         self._close()
         self.on_change()
 
