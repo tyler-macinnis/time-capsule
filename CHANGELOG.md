@@ -7,7 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Fixed
+## [3.4.1] - 2026-12-04
+
+### Fixed in 3.4.1
 
 - **Restore** no longer leaves the app unable to save when the chosen zip is
   unreadable in an unexpected way (for example password-protected); it now
