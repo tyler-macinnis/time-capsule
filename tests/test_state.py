@@ -46,13 +46,6 @@ def test_remove_deletes_row_and_photo_files(state, make_memory, sample_png):
     assert not os.path.exists(storage.thumb_path(name))
 
 
-def test_get_by_id(state, make_memory):
-    m = make_memory()
-    state.add(m)
-    assert state.get(m.id) is m
-    assert state.get("nope") is None
-
-
 def test_filtered_memories_sorted_newest_first(state, make_memory):
     state.add(make_memory(title="Oldest", day=date(2020, 1, 1)))
     state.add(make_memory(title="Newest", day=date(2025, 12, 31)))

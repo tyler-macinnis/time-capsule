@@ -28,9 +28,6 @@ class AppState:
             if q in m.title.lower() or q in m.notes.lower() or q in m.category.lower()
         ]
 
-    def get(self, memory_id: str) -> Memory | None:
-        return next((m for m in self.memories if m.id == memory_id), None)
-
     def all_photos(self) -> list[tuple[str, Memory]]:
         """(photo file name, owning memory) newest memories first."""
         out = []
