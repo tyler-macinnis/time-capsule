@@ -7,7 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Added
+## [3.5.0] - 2026-12-06
+
+### Added in 3.5.0
 
 - **Ask your memories** in the ⋮ menu: type a question such as "When did we
   go to the beach?" and get a short answer with the memories it came from.
@@ -28,7 +30,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - An evaluation suite in `evals/` (synthetic memories, questions, and a
   runner that writes `evals/results.md`), run locally against Ollama.
 
-### Changed
+### Changed in 3.5.0
 
 - The database gains an `embeddings` table that holds the search index.
   Existing databases are upgraded automatically when the app opens. The
