@@ -1,0 +1,29 @@
+{
+  "today": "2026-12-06",
+  "questions": [
+    {"id": "q01", "type": "specific", "question": "When did we go to the beach?", "expected": ["m08"]},
+    {"id": "q02", "type": "specific", "question": "When did we get married?", "expected": ["m09"]},
+    {"id": "q03", "type": "specific", "question": "Where did we go on our honeymoon?", "expected": ["m10"]},
+    {"id": "q04", "type": "specific", "question": "What is our dog's name and when did we get him?", "expected": ["m03"]},
+    {"id": "q05", "type": "specific", "question": "How long did my first half marathon take?", "expected": ["m07"]},
+    {"id": "q06", "type": "specific", "question": "When was our daughter born?", "expected": ["m24"]},
+
+    {"id": "q07", "type": "date_range", "question": "What happened last October?", "expected": ["m30"]},
+    {"id": "q08", "type": "date_range", "question": "What did we do in August 2023?", "expected": ["m19"]},
+    {"id": "q09", "type": "date_range", "question": "What happened in 2020?", "expected": ["m03", "m04", "m05", "m06"]},
+    {"id": "q10", "type": "date_range", "question": "Which memories are from November 2022?", "expected": ["m15", "m16"]},
+    {"id": "q11", "type": "date_range", "question": "What family memories do we have from 2025?", "expected": ["m27", "m29"]},
+    {"id": "q12", "type": "date_range", "question": "What happened on Christmas Day 2024?", "expected": ["m25"]},
+
+    {"id": "q13", "type": "vague", "question": "That time we looked at the stars?", "expected": ["m05"]},
+    {"id": "q14", "type": "vague", "question": "What was that Italian place we like?", "expected": ["m14"]},
+    {"id": "q15", "type": "vague", "question": "When did we have a rough time with the dog?", "expected": ["m20"]},
+    {"id": "q16", "type": "vague", "question": "Did I ever bake anything?", "expected": ["m04"]},
+    {"id": "q17", "type": "vague", "question": "How has my career gone?", "expected": ["m12", "m26"]},
+
+    {"id": "q18", "type": "unanswerable", "question": "When did we go to Japan?", "expected": []},
+    {"id": "q19", "type": "unanswerable", "question": "What is my sister's name?", "expected": []},
+    {"id": "q20", "type": "unanswerable", "question": "When did we get a cat?", "expected": []},
+    {"id": "q21", "type": "unanswerable", "question": "What did we do on New Year's Eve 2023?", "expected": []}
+  ]
+}
