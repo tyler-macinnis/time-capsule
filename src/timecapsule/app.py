@@ -15,6 +15,7 @@ from .models import Memory
 from .state import AppState
 from .storage import res_path
 from .theme import accent, apply_theme, set_accent, set_highlight, theme_mode
+from .views.ask_dialog import AskDialog
 from .views.gallery import build_gallery
 from .views.memory_dialog import CategoryManager, MemoryDialog, confirm_delete
 from .views.on_this_day import build_banner, maybe_show_dialog
@@ -99,6 +100,14 @@ class TimeCapsuleApp:
                 ),
                 ft.PopupMenuButton(
                     items=[
+                        ft.PopupMenuItem(
+                            content="Ask your memories",
+                            icon=ft.Icons.AUTO_AWESOME,
+                            on_click=lambda _: AskDialog(
+                                self.page, self.state, self._open_memory
+                            ).open(),
+                        ),
+                        ft.PopupMenuItem(),
                         ft.PopupMenuItem(
                             content="Manage categories",
                             icon=ft.Icons.LABEL_OUTLINE,
