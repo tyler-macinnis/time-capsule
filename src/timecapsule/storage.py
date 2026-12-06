@@ -82,6 +82,15 @@ CREATE TABLE IF NOT EXISTS settings (
     key    TEXT PRIMARY KEY,
     value  TEXT NOT NULL
 );
+
+-- Search index for "Ask your memories": derived data, rebuilt on demand and
+-- left out of backups. The cascade drops a memory's row when it is deleted.
+CREATE TABLE IF NOT EXISTS embeddings (
+    memory_id  TEXT PRIMARY KEY REFERENCES memories(id) ON DELETE CASCADE,
+    model      TEXT NOT NULL,
+    text_hash  TEXT NOT NULL,
+    vector     BLOB NOT NULL
+);
 """
 
 
@@ -245,6 +254,29 @@ class Database:
                 ON CONFLICT(key) DO UPDATE SET value = excluded.value
                 """,
                 (key, value),
+            )
+
+    # ---------------------------------------------------------- embeddings
+
+    def embeddings(self) -> list[sqlite3.Row]:
+        """Rows of (memory_id, model, text_hash, vector)."""
+        return self._conn.execute(
+            "SELECT memory_id, model, text_hash, vector FROM embeddings"
+        ).fetchall()
+
+    def put_embeddings(self, rows: list[tuple[str, str, str, bytes]]) -> None:
+        """Insert or replace (memory_id, model, text_hash, vector) rows."""
+        with self._conn:
+            self._conn.executemany(
+                """
+                INSERT INTO embeddings (memory_id, model, text_hash, vector)
+                VALUES (?, ?, ?, ?)
+                ON CONFLICT(memory_id) DO UPDATE SET
+                    model = excluded.model,
+                    text_hash = excluded.text_hash,
+                    vector = excluded.vector
+                """,
+                rows,
             )
 
 

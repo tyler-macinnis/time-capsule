@@ -7,6 +7,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.5.0] - 2026-12-06
+
+### Added in 3.5.0
+
+- **Ask your memories** in the ⋮ menu: type a question such as "When did we
+  go to the beach?" and get a short answer with the memories it came from.
+  Click a cited memory to open it.
+- Answers are produced on your own computer by [Ollama](https://ollama.com);
+  no memory, question, or answer leaves the machine. Ollama is optional, and
+  the rest of the app works without it.
+- The model looks memories up through three read-only tools (search by
+  meaning, list by date range and category, and get one memory). An answer
+  is shown only if every memory it cites was actually returned by one of
+  those lookups; otherwise the app says it could not find the answer.
+- A model picker in the Ask dialog (the sliders button): choose the chat
+  model and the search model from the models you have pulled. Only models
+  that can do the job are listed.
+- Clear messages when Ollama is not running, when a model has not been
+  downloaded (with the `ollama pull` command to run), and when there are no
+  memories yet.
+- An evaluation suite in `evals/` (synthetic memories, questions, and a
+  runner that writes `evals/results.md`), run locally against Ollama.
+
+### Changed in 3.5.0
+
+- The database gains an `embeddings` table that holds the search index.
+  Existing databases are upgraded automatically when the app opens. The
+  index is rebuilt as needed, so it is not included in backups.
+
 ## [3.4.1] - 2026-12-04
 
 ### Fixed in 3.4.1

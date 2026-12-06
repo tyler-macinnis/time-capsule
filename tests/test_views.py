@@ -237,7 +237,7 @@ def test_memory_dialog_offers_unknown_current_category(state, make_memory):
 def _stub_page():
     from types import SimpleNamespace
 
-    noop = lambda *_: None  # noqa: E731
+    noop = lambda *_: None
     return SimpleNamespace(
         services=[], pop_dialog=noop, update=noop, show_dialog=noop
     )
@@ -284,3 +284,219 @@ def test_memory_dialog_delete_also_drops_photos_added_in_the_dialog(
 
     assert state.memories == []
     assert not os.path.exists(storage.photo_path(added))
+
+
+# --------------------------------------------------------------- ask dialog
+
+
+def _ask(dlg, question: str = "When did we hike?") -> None:
+    import asyncio
+
+    dlg.question.value = question
+    asyncio.run(dlg._ask())
+
+
+def test_ask_dialog_builds_question_field_and_ask_button(state):
+    from timecapsule.views.ask_dialog import AskDialog
+
+    dlg = AskDialog(_stub_page(), state, _noop)
+
+    assert isinstance(dlg.dialog, ft.AlertDialog)
+    assert "Ask your memories" in texts(dlg.dialog)
+    controls = list(walk(dlg.dialog))
+    assert dlg.question in controls
+    assert dlg.ask_button in controls
+    assert dlg.progress in controls and dlg.progress.visible is False
+
+
+def test_ask_dialog_shows_answer_and_cited_cards_that_open_the_memory(
+    populated_state,
+):
+    from fakes import FakeClient, final, tool_call
+
+    from timecapsule.views.ask_dialog import AskDialog
+
+    hike = next(m for m in populated_state.memories if m.title == "Hike")
+    client = FakeClient(
+        [
+            tool_call("search_memories", query="mountain trail hike", k=1),
+            final("You hiked on March 10, 2026.", [hike.id]),
+        ]
+    )
+    opened = []
+    dlg = AskDialog(_stub_page(), populated_state, opened.append, client)
+
+    _ask(dlg)
+
+    assert dlg.answer.value == "You hiked on March 10, 2026."
+    assert "Hike" in texts(dlg.cards)
+    assert "March 10, 2026" in texts(dlg.cards)
+    assert "tool round" in dlg.timing.value
+    assert dlg.ask_button.disabled is False and dlg.progress.visible is False
+
+    dlg.cards.controls[0].on_click(None)
+    assert opened == [hike]  # the app's own object, not a copy
+
+
+def test_ask_dialog_with_no_memories_does_not_call_the_model(state):
+    from fakes import FakeClient
+
+    from timecapsule.views.ask_dialog import NO_MEMORIES, AskDialog
+
+    client = FakeClient()
+    dlg = AskDialog(_stub_page(), state, _noop, client)
+
+    _ask(dlg)
+
+    assert dlg.answer.value == NO_MEMORIES
+    assert client.chats == [] and client.embedded == []
+
+
+def test_ask_dialog_ignores_an_empty_question(populated_state):
+    from fakes import FakeClient
+
+    from timecapsule.views.ask_dialog import AskDialog
+
+    client = FakeClient()
+    dlg = AskDialog(_stub_page(), populated_state, _noop, client)
+
+    _ask(dlg, "   ")
+
+    assert dlg.answer.value == ""
+    assert client.chats == []
+
+
+def test_ask_dialog_nothing_found_shows_fallback_without_cards(populated_state):
+    from fakes import FakeClient, final
+
+    from timecapsule.ai.ask import NOT_FOUND
+    from timecapsule.views.ask_dialog import AskDialog
+
+    dlg = AskDialog(
+        _stub_page(), populated_state, _noop, FakeClient([final("No idea.", [])])
+    )
+
+    _ask(dlg, "When did we go to Mars?")
+
+    assert dlg.answer.value == NOT_FOUND
+    assert dlg.cards.controls == []
+
+
+_INSTALLED = [
+    {"name": "qwen2.5:7b", "capabilities": ["completion", "tools"]},
+    {"name": "llama3.1:8b", "capabilities": ["completion", "tools"]},
+    {"name": "gemma2:2b", "capabilities": ["completion"]},  # cannot call tools
+    {"name": "nomic-embed-text:latest", "capabilities": ["embedding"]},
+    {"name": "mxbai-embed-large:latest", "capabilities": ["embedding"]},
+]
+
+
+def _toggle_models(dlg) -> None:
+    import asyncio
+
+    asyncio.run(dlg._toggle_models())
+
+
+def test_ask_dialog_model_picker_offers_installed_models_by_capability(state):
+    from fakes import FakeClient
+
+    from timecapsule.views.ask_dialog import AskDialog
+
+    dlg = AskDialog(_stub_page(), state, _noop, FakeClient(models=_INSTALLED))
+    assert dlg.models.visible is False
+
+    _toggle_models(dlg)
+
+    assert dlg.models.visible is True
+    assert [o.key for o in dlg.chat_dd.options] == ["llama3.1:8b", "qwen2.5:7b"]
+    assert dlg.chat_dd.value == "qwen2.5:7b"
+    # ":latest" is dropped so the default name matches what Ollama lists
+    assert [o.key for o in dlg.embed_dd.options] == [
+        "mxbai-embed-large",
+        "nomic-embed-text",
+    ]
+    assert dlg.embed_dd.value == "nomic-embed-text"
+
+    _toggle_models(dlg)
+    assert dlg.models.visible is False
+
+
+def test_ask_dialog_model_picker_keeps_a_chosen_model_that_is_not_installed(state):
+    from fakes import FakeClient
+
+    from timecapsule.views.ask_dialog import AskDialog
+
+    state.set_setting("ai_chat_model", "removed-model:1b")
+    # An old Ollama reports no capabilities: every model is offered for both.
+    client = FakeClient(models=[{"name": "qwen2.5:7b"}])
+    dlg = AskDialog(_stub_page(), state, _noop, client)
+
+    _toggle_models(dlg)
+
+    assert [o.key for o in dlg.chat_dd.options] == ["qwen2.5:7b", "removed-model:1b"]
+    assert dlg.chat_dd.value == "removed-model:1b"
+    assert [o.key for o in dlg.embed_dd.options] == ["nomic-embed-text", "qwen2.5:7b"]
+
+
+def test_ask_dialog_chosen_models_are_saved_and_used(populated_state):
+    from types import SimpleNamespace
+
+    from fakes import FakeClient, final
+
+    from timecapsule.views.ask_dialog import AskDialog
+
+    client = FakeClient([final("No idea.", [])], models=_INSTALLED)
+    dlg = AskDialog(_stub_page(), populated_state, _noop, client)
+    _toggle_models(dlg)
+
+    dlg.chat_dd.on_select(SimpleNamespace(control=SimpleNamespace(value="llama3.1:8b")))
+    dlg.embed_dd.on_select(
+        SimpleNamespace(control=SimpleNamespace(value="mxbai-embed-large"))
+    )
+    _ask(dlg)
+
+    assert populated_state.db.get_settings()["ai_chat_model"] == "llama3.1:8b"
+    assert populated_state.db.get_settings()["ai_embed_model"] == "mxbai-embed-large"
+    assert client.chats[0]["model"] == "llama3.1:8b"
+
+
+def test_ask_dialog_model_picker_reports_ollama_down(state):
+    from fakes import FakeClient
+
+    from timecapsule.ai.client import OllamaUnavailable
+    from timecapsule.views.ask_dialog import AskDialog
+
+    client = FakeClient(models=OllamaUnavailable("down"))
+    dlg = AskDialog(_stub_page(), state, _noop, client)
+
+    _toggle_models(dlg)
+
+    assert "Ollama isn't running" in dlg.answer.value
+    assert dlg.models.visible is False
+
+
+def test_ask_dialog_friendly_errors(populated_state):
+    from fakes import FakeClient
+
+    from timecapsule.ai.client import (
+        AIError,
+        ModelMissing,
+        OllamaTimeout,
+        OllamaUnavailable,
+    )
+    from timecapsule.views.ask_dialog import AskDialog
+
+    cases = [
+        (OllamaUnavailable("down"), "Ollama isn't running"),
+        (ModelMissing("qwen2.5:7b"), "ollama pull qwen2.5:7b"),
+        (OllamaTimeout("slow"), "took too long"),
+        (AIError("odd"), "Something went wrong"),
+    ]
+    for error, expected in cases:
+        dlg = AskDialog(_stub_page(), populated_state, _noop, FakeClient([error]))
+
+        _ask(dlg)
+
+        assert expected in dlg.answer.value
+        assert dlg.cards.controls == []
+        assert dlg.ask_button.disabled is False  # ready for another try

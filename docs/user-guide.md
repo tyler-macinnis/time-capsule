@@ -64,6 +64,73 @@ with its photos. Deleting always asks for confirmation.
 Type in the search box in the title bar. The timeline filters live across
 titles, notes, and categories.
 
+## Ask your memories
+
+Ask a question in plain language and get a short answer that points to the
+memories it came from. Everything runs on your own computer through
+[Ollama](https://ollama.com), a free program that runs AI models locally. No
+memory, question, or answer is sent anywhere.
+
+### One-time setup
+
+1. Install Ollama from [ollama.com](https://ollama.com) and leave it running.
+2. Download the two models Time Capsule uses (about 5 GB in total). Open a
+   terminal and run:
+
+   ```powershell
+   ollama pull nomic-embed-text
+   ```
+
+   ```powershell
+   ollama pull qwen2.5:7b
+   ```
+
+The rest of Time Capsule works the same whether or not Ollama is installed.
+
+### Asking a question
+
+1. Open **⋮ menu → Ask your memories**.
+2. Type a question and click **Ask** (or press Enter). For example:
+   - "When did we go to the beach?"
+   - "What happened last October?"
+   - "What was that Italian place we like?"
+3. The answer appears with a card for each memory it is based on. Click a
+   card to open that memory.
+
+The first question after Ollama starts can take up to a minute while the
+model loads. Later questions usually take a few seconds. The first question
+also indexes your memories; after that only new and edited memories are
+indexed.
+
+### What to expect
+
+- Answers come only from your memories. If nothing fits, the app says
+  "I couldn't find that in your memories." instead of guessing.
+- Only titles, dates, categories, and notes are searched. Photos are not.
+- The model can still misread a memory, so check the cited cards when an
+  answer matters.
+
+### If it does not work
+
+| Message | What to do |
+| --- | --- |
+| Ollama isn't running | Start Ollama from the Start menu, then ask again |
+| The model is not installed | Run the `ollama pull` command shown in the message |
+| Ollama took too long | Ask again; the first question is the slowest |
+
+### Choosing models
+
+Click the sliders button next to **Ask** to pick which models are used:
+
+- **Chat model** answers the question. Only models you have pulled that
+  support tool calling are listed.
+- **Search model** finds the relevant memories. Only embedding models you
+  have pulled are listed. Changing it re-indexes your memories on the next
+  question.
+
+To add a model to the lists, pull it with `ollama pull <name>` and reopen the
+picker. Your choices are remembered and included in backups.
+
 ## Categories
 
 Open **⋮ menu → Manage categories** to add or remove categories, each with
@@ -119,7 +186,7 @@ Everything is stored per-user under:
 
 ```text
 %APPDATA%\TimeCapsule\
-├── timecapsule.db   ← memories, categories, settings (SQLite)
+├── timecapsule.db   ← memories, categories, settings, search index (SQLite)
 └── photos\          ← full-size photos
     └── thumbs\      ← generated thumbnails
 ```
