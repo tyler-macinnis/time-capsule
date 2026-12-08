@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Claude as an option for Ask your memories**, for people who cannot or do
+  not want to run Ollama. In the model settings (the sliders button), set
+  **Answer with** to Claude and paste an Anthropic API key. Ollama stays the
+  default and works as before.
+- With Claude selected, the question and the memories it looks up are sent
+  to Anthropic; the dialog says so. Claude finds memories by matching words
+  instead of meaning, so no search model is needed.
+- The API key is stored in `%APPDATA%\TimeCapsule\anthropic_key.txt`, outside
+  the database, so it is never written into a backup.
+
+### Changed
+
+- The model settings now open even when Ollama is not running, so the
+  provider can be changed from there.
+- New dependency: the `anthropic` package.
+
 ## [3.5.0] - 2026-12-06
 
 ### Added in 3.5.0
