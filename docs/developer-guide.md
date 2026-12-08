@@ -82,8 +82,11 @@ The workflow then:
 - fails if there is no matching `CHANGELOG.md` entry,
 - runs the tests,
 - builds the portable executable and the installer, and
-- publishes a GitHub release with `TimeCapsule-Setup-<version>.exe` and
-  `Time.Capsule.<version>.portable.exe` attached.
+- publishes a GitHub release with `TimeCapsule-Setup-<version>.exe` and the
+  portable executable attached. The release page lists the portable one as
+  `Time.Capsule.<version>.portable.exe`, but that is only a display label:
+  the file itself is named `Time.Capsule.exe`, so that is what downloads and
+  what appears in its download URL.
 
 If a check fails, fix the version or changelog, push, and run the workflow
 again (or delete and re-push the tag).
