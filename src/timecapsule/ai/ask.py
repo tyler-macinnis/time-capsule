@@ -11,11 +11,17 @@ from typing import Any
 from ..models import Memory
 from ..storage import Database
 from .client import DEFAULT_CHAT_MODEL, DEFAULT_EMBED_MODEL, LLMClient
-from .index import MemoryIndex
+from .index import KeywordIndex, MemoryIndex
 from .tools import TOOL_SPECS, Toolbox
 
 MAX_TOOL_ROUNDS = 4
 NOT_FOUND = "I couldn't find that in your memories."
+
+# Added to the system prompt when search_memories is word matching.
+KEYWORD_HINT = """
+search_memories matches words, not meaning. Search with a few distinctive \
+keywords, and if nothing relevant comes back, try synonyms or related words.
+"""
 
 SYSTEM_PROMPT = """\
 You answer questions about the user's personal memory journal.
@@ -84,20 +90,25 @@ def ask(
     client: LLMClient,
     *,
     chat_model: str = DEFAULT_CHAT_MODEL,
-    embed_model: str = DEFAULT_EMBED_MODEL,
+    embed_model: str | None = DEFAULT_EMBED_MODEL,
     today: date | None = None,
 ) -> AskResult:
     """Run the tool-calling loop for one question.
+
+    With embed_model=None the client is never asked to embed: memories are
+    searched by keyword instead.
 
     Raises AIError if the model server cannot be used. Anything the model
     gets wrong (bad tool arguments, invalid JSON, made-up citations) ends in
     a retry or the NOT_FOUND answer instead.
     """
     started = time.perf_counter()
-    toolbox = Toolbox(db, MemoryIndex(db, client, embed_model))
+    index = MemoryIndex(db, client, embed_model) if embed_model else KeywordIndex(db)
+    toolbox = Toolbox(db, index)
     today_text = (today or date.today()).strftime("%A, %B %d, %Y")
+    system = SYSTEM_PROMPT.format(today=today_text)
     messages: list[dict[str, Any]] = [
-        {"role": "system", "content": SYSTEM_PROMPT.format(today=today_text)},
+        {"role": "system", "content": system if embed_model else system + KEYWORD_HINT},
         {"role": "user", "content": question},
     ]
 

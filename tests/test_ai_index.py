@@ -118,3 +118,22 @@ def test_database_from_before_embeddings_still_opens(tmp_path):
         assert len(db.embeddings()) == 1
     finally:
         db.close()
+
+
+def test_keyword_search_ranks_rare_words_above_common_ones(db, make_memory):
+    from timecapsule.ai.index import KeywordIndex
+
+    beach = make_memory(title="Beach day", notes="We built sandcastles at the beaches")
+    db.upsert_memory(beach)
+    # Shares only filler words with the question.
+    db.upsert_memory(make_memory(title="Graduation", notes="when we did the ceremony"))
+    db.upsert_memory(make_memory(title="Pizza night", notes="dough oven cheese"))
+
+    results = KeywordIndex(db).search("When did we go to the beach ceremony?", k=2)
+
+    # "beach" matched inside "beaches"; both memories have one rare word, and
+    # the filler words they share with the question add nothing.
+    assert {m.title for m, _ in results} == {"Beach day", "Graduation"}
+    assert KeywordIndex(db).search("the beach", k=2) == [(beach, 1.0)]
+    assert KeywordIndex(db).search("zeppelin") == []
+    assert KeywordIndex(db).search("?!") == []
