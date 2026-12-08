@@ -472,7 +472,9 @@ def test_ask_dialog_model_picker_reports_ollama_down(state):
     _toggle_models(dlg)
 
     assert "Ollama isn't running" in dlg.answer.value
-    assert dlg.models.visible is False
+    # The settings still open: without Ollama, this is where Claude is chosen.
+    assert dlg.models.visible is True
+    assert [o.key for o in dlg.provider_dd.options] == ["ollama", "claude"]
 
 
 def test_ask_dialog_friendly_errors(populated_state):
@@ -500,3 +502,83 @@ def test_ask_dialog_friendly_errors(populated_state):
         assert expected in dlg.answer.value
         assert dlg.cards.controls == []
         assert dlg.ask_button.disabled is False  # ready for another try
+
+
+def test_ask_dialog_switching_to_claude_shows_key_field_and_privacy_line(state):
+    import asyncio
+    from types import SimpleNamespace
+
+    from fakes import FakeClient
+
+    from timecapsule.ai.claude import load_key
+    from timecapsule.views.ask_dialog import AskDialog
+
+    client = FakeClient(models=[{"name": "claude-opus-5-5"}, {"name": "claude-haiku-5-5"}])
+    dlg = AskDialog(_stub_page(), state, _noop, client)
+    assert "Nothing leaves your machine" in dlg.privacy.value
+    _toggle_models(dlg)
+    assert dlg.provider_dd.value == "ollama"
+    assert dlg.key_field.visible is False
+
+    choice = SimpleNamespace(control=SimpleNamespace(value="claude"))
+    asyncio.run(dlg.provider_dd.on_select(choice))
+
+    assert state.db.get_settings()["ai_provider"] == "claude"
+    assert "sent to Anthropic" in dlg.privacy.value
+    assert dlg.key_field.visible is True
+    assert dlg.embed_dd.visible is False
+    assert [o.key for o in dlg.chat_dd.options] == [
+        "claude-haiku-5-5",
+        "claude-opus-5-5",
+    ]
+    assert dlg.chat_dd.value == "claude-opus-5-5"
+
+    dlg.key_field.value = " my-key "
+    asyncio.run(dlg.key_field.on_blur(None))
+    assert load_key() == "my-key"
+    assert dlg.key_field.value == "my-key"
+    # The key is a file beside the database, so it stays out of backups.
+    assert "my-key" not in str(state.db.get_settings())
+
+    # A new dialog remembers the provider.
+    assert "sent to Anthropic" in AskDialog(_stub_page(), state, _noop).privacy.value
+
+
+def test_ask_dialog_with_claude_uses_its_model_and_never_embeds(populated_state):
+    from types import SimpleNamespace
+
+    from fakes import FakeClient, final, tool_call
+
+    from timecapsule.views.ask_dialog import AskDialog
+
+    populated_state.set_setting("ai_provider", "claude")
+    hike = next(m for m in populated_state.memories if m.title == "Hike")
+    client = FakeClient(
+        [
+            tool_call("search_memories", query="mountain hike"),
+            final("You hiked in March 2026.", [hike.id]),
+        ]
+    )
+    dlg = AskDialog(_stub_page(), populated_state, _noop, client)
+    dlg.chat_dd.on_select(SimpleNamespace(control=SimpleNamespace(value="claude-x")))
+
+    _ask(dlg)
+
+    assert dlg.answer.value == "You hiked in March 2026."
+    assert populated_state.db.get_settings()["ai_claude_model"] == "claude-x"
+    assert "ai_chat_model" not in populated_state.db.get_settings()
+    assert client.chats[0]["model"] == "claude-x"
+    assert client.embedded == []
+
+
+def test_ask_dialog_shows_claude_errors_as_written(populated_state):
+    from fakes import FakeClient
+
+    from timecapsule.ai.claude import NO_KEY, ClaudeError
+    from timecapsule.views.ask_dialog import AskDialog
+
+    dlg = AskDialog(_stub_page(), populated_state, _noop, FakeClient([ClaudeError(NO_KEY)]))
+
+    _ask(dlg)
+
+    assert dlg.answer.value == NO_KEY

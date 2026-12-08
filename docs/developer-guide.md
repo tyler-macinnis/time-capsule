@@ -25,7 +25,7 @@ Dependencies are pinned in [requirements.txt](../requirements.txt). App data
 python -m pytest
 ```
 
-The tests need no network or Ollama. CI runs them on every push to `main`
+The tests need no network, Ollama, or API key. CI runs them on every push to `main`
 and every pull request into it. The evals for Ask your memories need Ollama
 and are run by hand (see [Evaluation](#evaluation)).
 
@@ -90,10 +90,11 @@ again (or delete and re-push the tag).
 
 ## How "Ask your memories" works
 
-The feature is retrieval-augmented generation with tool calling, running
-entirely on the local machine. It talks to [Ollama](https://ollama.com) over
-its HTTP API using only the standard library, so it adds no dependencies and
-no data leaves the computer.
+The feature is retrieval-augmented generation with tool calling. By default
+it runs entirely on the local machine: it talks to
+[Ollama](https://ollama.com) over its HTTP API using only the standard
+library, and no data leaves the computer. Users without Ollama can opt in to
+[Claude](#claude-as-the-chat-model) instead.
 
 ```text
 question
@@ -122,7 +123,41 @@ conversation; one retry, then "I couldn't find that in your memories."
 | Retrieval | [src/timecapsule/ai/index.py](../src/timecapsule/ai/index.py) | Embeds each memory's title, date, category, and notes into an `embeddings` table; re-embeds only memories whose text hash changed; ranks by cosine similarity in pure Python |
 | Tools | [src/timecapsule/ai/tools.py](../src/timecapsule/ai/tools.py) | Three read-only tools; bad arguments come back to the model as an error result so it can correct itself |
 | Answering | [src/timecapsule/ai/ask.py](../src/timecapsule/ai/ask.py) | Runs the tool loop, validates the JSON answer and its citations, retries once, and never shows an answer that cites nothing |
-| Dialog | [src/timecapsule/views/ask_dialog.py](../src/timecapsule/views/ask_dialog.py) | Runs the request off the UI thread, shows the answer with clickable source memories, and lets the user pick models from those Ollama has installed (`/api/tags`), filtered by capability |
+| Dialog | [src/timecapsule/views/ask_dialog.py](../src/timecapsule/views/ask_dialog.py) | Runs the request off the UI thread, shows the answer with clickable source memories, and lets the user pick the provider and models (for Ollama, those installed per `/api/tags`, filtered by capability) |
+
+### Claude as the chat model
+
+[src/timecapsule/ai/claude.py](../src/timecapsule/ai/claude.py) implements
+the same `LLMClient` interface with the official `anthropic` package, so the
+tool loop, answer validation, and citation checks in `ask.py` are shared.
+The dialog picks the client from the `ai_provider` setting (`ollama` or
+`claude`). What differs:
+
+- **Search is by keyword.** Anthropic has no embedding model, so `ask()` is
+  called with `embed_model=None` and uses `KeywordIndex` in `index.py`: it
+  ranks memories by the query words they contain, weighting rare words
+  higher. The system prompt tells the model the search matches words.
+- **Messages are translated, not shared.** `ask.py` builds Ollama-style
+  messages; `_convert()` turns them into Anthropic's (system prompt as a
+  parameter, tool calls as `tool_use` blocks, tool results grouped into one
+  user message and matched to calls by order).
+- **The tool list is sent on every request.** The API rejects a history
+  containing tool calls without it, so the final "answer now" turn uses
+  `tool_choice: none` plus a JSON schema in `output_config`.
+- **Thinking blocks are dropped.** Replaying them requires a request prefix
+  that never changes; the loop does not guarantee that, so reasoning is not
+  carried between tool rounds.
+- **Refusals fall back server-side** (`fallbacks="default"`) on the model
+  families that accept it; a refusal that still comes back is shown as a
+  message.
+- **The API key** is read from `%APPDATA%\TimeCapsule\anthropic_key.txt`,
+  then `ANTHROPIC_API_KEY`. It is kept out of the `settings` table because
+  settings are written into backups.
+- `anthropic` is imported inside the client, so the app starts and Ollama
+  works even if the package is missing.
+
+The Claude path has unit tests with the SDK stubbed. It has not been run
+through the evals below; `evals/run_evals.py` only drives Ollama.
 
 ### Evaluation
 
