@@ -196,3 +196,13 @@ def test_asking_does_not_change_memories(db, beach):
     ask("Beach?", db, client)
 
     assert sorted(db.list_memories(), key=lambda m: m.id) == before
+
+
+def test_without_an_embed_model_search_is_by_keyword_and_never_embeds(db, beach):
+    client = FakeClient([search("ocean"), final("July 6, 2024.", [beach.id])])
+
+    result = ask("Beach?", db, client, embed_model=None)
+
+    assert [m.id for m in result.memories] == [beach.id]
+    assert client.embedded == []
+    assert "matches words" in client.chats[0]["messages"][0]["content"]

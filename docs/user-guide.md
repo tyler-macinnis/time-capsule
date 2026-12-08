@@ -98,13 +98,18 @@ uncategorized.
 ## Ask your memories
 
 Ask a question in plain language and get a short answer with links to the
-memories it came from. It runs entirely on your computer through
-[Ollama](https://ollama.com), a free program for running AI models locally.
-Your memories, questions, and answers are never sent anywhere.
+memories it came from. There are two ways to power it:
 
-Everything else in Time Capsule works the same without Ollama.
+| | Ollama (default) | Claude |
+| --- | --- | --- |
+| Where it runs | On your computer | Anthropic's servers |
+| What leaves your computer | Nothing | Your question and the memories looked up to answer it |
+| Cost | Free | Paid per question to Anthropic |
+| Setup | Install Ollama and about 5 GB of models | Paste an API key |
 
-### One-time setup
+Everything else in Time Capsule works the same without either.
+
+### One-time setup with Ollama
 
 1. Install Ollama from [ollama.com](https://ollama.com) and leave it running.
 2. Download the two models Time Capsule uses (about 5 GB in total). Open a
@@ -117,6 +122,30 @@ Everything else in Time Capsule works the same without Ollama.
    ```powershell
    ollama pull qwen2.5:7b
    ```
+
+### One-time setup with Claude
+
+Use this if you cannot or do not want to run Ollama.
+
+1. Create an API key at [platform.claude.com](https://platform.claude.com).
+   This is a pay-as-you-go developer account. A claude.ai subscription
+   (Pro or Max) does not include it.
+2. Open **⋮ menu → Ask your memories** and click the sliders button next to
+   **Ask**.
+3. Set **Answer with** to **Claude (Anthropic, online)**.
+4. Paste the key into **Anthropic API key**.
+
+With Claude selected, each question sends your question and the memories
+Claude looks up (titles, dates, categories, and notes) to Anthropic. Photos
+are never sent. The line at the bottom of the dialog always says which mode
+you are in. To go back, set **Answer with** to **Ollama**.
+
+The key is stored in plain text in `%APPDATA%\TimeCapsule\anthropic_key.txt`
+and is not included in backups. To remove it, clear the field.
+
+Claude finds memories by matching words rather than meaning, so a question
+that uses different words from the memory can miss. Rephrase with words the
+memory is likely to contain.
 
 ### Asking a question
 
@@ -144,22 +173,33 @@ a few seconds, and only new or edited memories are indexed again.
 
 Click the sliders button next to **Ask** to choose the models:
 
-- **Chat model** answers the question. The list shows the models you have
-  pulled that support tool calling.
-- **Search model** finds the relevant memories. The list shows the embedding
-  models you have pulled. Changing it re-indexes your memories on the next
-  question.
+- **Answer with** switches between Ollama and Claude.
+- **Chat model** answers the question. With Ollama, the list shows the
+  models you have pulled that support tool calling. With Claude, it shows
+  the models your API key can use; the default is Claude Opus 5.5, and
+  smaller models cost less per question.
+- **Search model** (Ollama only) finds the relevant memories. The list shows
+  the embedding models you have pulled. Changing it re-indexes your memories
+  on the next question.
 
-To add a model to a list, run `ollama pull <name>` and reopen the picker.
-Your choices are remembered and included in backups.
+To add an Ollama model to a list, run `ollama pull <name>` and reopen the
+picker. Your choices are remembered and included in backups; the API key is
+not.
 
 ### If it does not work
 
 | Message | What to do |
 | --- | --- |
-| Ollama isn't running | Start Ollama from the Start menu, then ask again |
+| Ollama isn't running | Start Ollama from the Start menu, then ask again, or switch to Claude |
 | The model is not installed | Run the `ollama pull` command shown in the message |
 | Ollama took too long | Ask again; the first question is the slowest |
+| Add your Anthropic API key first | Paste the key in the model settings (the sliders button) |
+| Anthropic did not accept that API key | Check the key for missing characters, or create a new one |
+| That Claude model is not available | Pick another chat model |
+| Anthropic is limiting requests | Wait a minute and ask again |
+| Could not reach Anthropic | Check your internet connection |
+| Claude returned an error | The message includes Anthropic's reason, such as no credit left on the account |
+| Claude declined to answer | Rephrase the question |
 
 ## Appearance
 
