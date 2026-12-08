@@ -1,4 +1,5 @@
-"""Ask your memories: a question box answered by a local model, with sources."""
+"""Ask your memories: a question box answered by a local model (Ollama) or,
+if the user opts in, by Claude, with sources."""
 
 from __future__ import annotations
 
@@ -9,6 +10,13 @@ from collections.abc import Callable
 import flet as ft
 
 from ..ai.ask import AskResult, ask
+from ..ai.claude import (
+    DEFAULT_CLAUDE_MODEL,
+    ClaudeClient,
+    ClaudeError,
+    load_key,
+    save_key,
+)
 from ..ai.client import (
     DEFAULT_CHAT_MODEL,
     DEFAULT_EMBED_MODEL,
@@ -27,6 +35,22 @@ from ..theme import accent, highlight
 NO_MEMORIES = "Add a memory first. There is nothing to search yet."
 CHAT_SETTING = "ai_chat_model"
 EMBED_SETTING = "ai_embed_model"
+PROVIDER_SETTING = "ai_provider"  # "ollama" (default) or "claude"
+CLAUDE_SETTING = "ai_claude_model"
+
+OLLAMA_HINT = (
+    "Models you have pulled with Ollama. Changing the search model "
+    "re-indexes your memories on the next question."
+)
+CLAUDE_HINT = (
+    "Needs an Anthropic API key (platform.claude.com), billed per question "
+    "by Anthropic. The key is kept on this computer and left out of backups."
+)
+OLLAMA_PRIVACY = "Answered on this computer by Ollama. Nothing leaves your machine."
+CLAUDE_PRIVACY = (
+    "Answered by Claude. Your question and the memories it looks up are "
+    "sent to Anthropic."
+)
 
 
 def model_choices(installed: list[dict], capability: str, current: str) -> list[str]:
@@ -42,6 +66,8 @@ def model_choices(installed: list[dict], capability: str, current: str) -> list[
 
 def error_message(exc: Exception) -> str:
     """What to tell the user when a question could not be answered."""
+    if isinstance(exc, ClaudeError):
+        return str(exc)
     if isinstance(exc, ModelMissing):
         return (
             f"The model “{exc.model}” is not installed. Run this in a terminal, "
@@ -50,7 +76,8 @@ def error_message(exc: Exception) -> str:
     if isinstance(exc, OllamaUnavailable):
         return (
             "Ollama isn't running. Start it (or install it from ollama.com), "
-            "then ask again."
+            "then ask again. Or answer with Claude instead: pick it in the "
+            "model settings (the sliders button)."
         )
     if isinstance(exc, OllamaTimeout):
         return (
@@ -73,7 +100,7 @@ class AskDialog:
         self.page = page
         self.state = state
         self.on_open = on_open
-        self.client = client or OllamaClient()
+        self._injected = client  # tests; otherwise chosen by provider
 
         self.question = ft.TextField(
             label="Your question",
@@ -86,7 +113,31 @@ class AskDialog:
         self.chat_dd = ft.Dropdown(
             label="Chat model",
             expand=True,
-            on_select=lambda e: self.state.set_setting(CHAT_SETTING, e.control.value),
+            on_select=lambda e: self.state.set_setting(
+                CLAUDE_SETTING if self._claude() else CHAT_SETTING, e.control.value
+            ),
+        )
+        self.provider_dd = ft.Dropdown(
+            label="Answer with",
+            expand=True,
+            options=[
+                ft.dropdown.Option(key="ollama", text="Ollama (on this computer)"),
+                ft.dropdown.Option(key="claude", text="Claude (Anthropic, online)"),
+            ],
+            on_select=self._set_provider,
+        )
+        self.key_field = ft.TextField(
+            label="Anthropic API key",
+            password=True,
+            can_reveal_password=True,
+            on_blur=self._save_key,
+            on_submit=self._save_key,
+        )
+        self.models_hint = ft.Text("", size=11, color=ft.Colors.ON_SURFACE_VARIANT)
+        self.privacy = ft.Text(
+            CLAUDE_PRIVACY if self._claude() else OLLAMA_PRIVACY,
+            size=11,
+            color=ft.Colors.ON_SURFACE_VARIANT,
         )
         self.embed_dd = ft.Dropdown(
             label="Search model",
@@ -95,13 +146,10 @@ class AskDialog:
         )
         self.models = ft.Column(
             [
+                ft.Row([self.provider_dd]),
+                self.key_field,
                 ft.Row([self.chat_dd, self.embed_dd], spacing=10),
-                ft.Text(
-                    "Models you have pulled with Ollama. Changing the search "
-                    "model re-indexes your memories on the next question.",
-                    size=11,
-                    color=ft.Colors.ON_SURFACE_VARIANT,
-                ),
+                self.models_hint,
             ],
             spacing=6,
             visible=False,
@@ -140,12 +188,7 @@ class AskDialog:
                         self.answer,
                         self.cards,
                         self.timing,
-                        ft.Text(
-                            "Answered on this computer by Ollama. "
-                            "Nothing leaves your machine.",
-                            size=11,
-                            color=ft.Colors.ON_SURFACE_VARIANT,
-                        ),
+                        self.privacy,
                     ],
                     tight=True,
                     spacing=12,
@@ -177,45 +220,86 @@ class AskDialog:
         finally:
             self._set_busy(False)
 
+    def _claude(self) -> bool:
+        return self.state.settings.get(PROVIDER_SETTING) == "claude"
+
+    def _client(self) -> LLMClient:
+        return self._injected or (ClaudeClient() if self._claude() else OllamaClient())
+
+    def _models(self) -> tuple[str, str | None]:
+        """(chat model, search model); Claude has no search model."""
+        settings = self.state.settings
+        if self._claude():
+            return settings.get(CLAUDE_SETTING, DEFAULT_CLAUDE_MODEL), None
+        return (
+            settings.get(CHAT_SETTING, DEFAULT_CHAT_MODEL),
+            settings.get(EMBED_SETTING, DEFAULT_EMBED_MODEL),
+        )
+
     async def _toggle_models(self, _=None) -> None:
-        """Show or hide the model pickers, filled from what Ollama has installed."""
+        """Show or hide the model settings."""
         if self.models.visible:
             self.models.visible = False
             self.page.update()
             return
-        try:
-            installed = await asyncio.to_thread(self.client.list_models)
-        except AIError as exc:
-            self._show(error_message(exc))
+        await self._fill_models()
+
+    async def _set_provider(self, e) -> None:
+        self.state.set_setting(PROVIDER_SETTING, e.control.value)
+        self.privacy.value = CLAUDE_PRIVACY if self._claude() else OLLAMA_PRIVACY
+        self._show("")
+        await self._fill_models()
+
+    async def _save_key(self, _=None) -> None:
+        key = (self.key_field.value or "").strip()
+        if key == load_key():
             return
-        settings = self.state.settings
+        try:
+            save_key(key)
+        except OSError:
+            self._show("Could not save the API key.")
+            return
+        self._show("")
+        await self._fill_models()  # the model list needs the key
+
+    async def _fill_models(self) -> None:
+        """Show the model settings, filled from what the provider offers."""
+        claude = self._claude()
+        try:
+            installed = await asyncio.to_thread(self._client().list_models)
+        except AIError as exc:
+            # Still open the settings: the fix may be a key or another provider.
+            self._show(error_message(exc))
+            installed = []
+        chat, embed = self._models()
         for dropdown, capability, current in (
-            (self.chat_dd, "tools", settings.get(CHAT_SETTING, DEFAULT_CHAT_MODEL)),
-            (
-                self.embed_dd,
-                "embedding",
-                settings.get(EMBED_SETTING, DEFAULT_EMBED_MODEL),
-            ),
+            (self.chat_dd, "tools", chat),
+            (self.embed_dd, "embedding", embed),
         ):
+            dropdown.visible = current is not None
             dropdown.options = [
                 ft.dropdown.Option(key=name, text=name)
-                for name in model_choices(installed, capability, current)
+                for name in model_choices(installed, capability, current or "")
             ]
             dropdown.value = current
+        self.provider_dd.value = "claude" if claude else "ollama"
+        self.key_field.visible = claude
+        self.key_field.value = load_key() if claude else ""
+        self.models_hint.value = CLAUDE_HINT if claude else OLLAMA_HINT
         self.models.visible = True
         self.page.update()
 
     def _answer(self, question: str) -> AskResult:
         """Worker thread: SQLite connections are per thread, so open our own."""
-        settings = self.state.settings
+        chat_model, embed_model = self._models()
         db = Database(self.state.db.path)
         try:
             return ask(
                 question,
                 db,
-                self.client,
-                chat_model=settings.get(CHAT_SETTING, DEFAULT_CHAT_MODEL),
-                embed_model=settings.get(EMBED_SETTING, DEFAULT_EMBED_MODEL),
+                self._client(),
+                chat_model=chat_model,
+                embed_model=embed_model,
             )
         finally:
             db.close()

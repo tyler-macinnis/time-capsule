@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import math
+import re
 from array import array
 
 from ..models import Memory
@@ -89,5 +90,35 @@ class MemoryIndex:
             for r in self.db.embeddings()
             if r["memory_id"] in memories
         ]
+        scored.sort(key=lambda pair: pair[1], reverse=True)
+        return scored[:k]
+
+
+# Question words that say nothing about which memory is wanted. In a small
+# journal they are rare enough to outrank the word that matters.
+_FILLER = frozenset({
+    "a", "an", "and", "are", "did", "do", "does", "for", "go", "how", "i",
+    "in", "is", "my", "of", "on", "our", "the", "to", "was", "we", "went",
+    "were", "what", "when", "where", "which", "who", "why", "with",
+})
+
+
+class KeywordIndex:
+    """Word-match search, for chat providers with no embedding model (Claude)."""
+
+    def __init__(self, db: Database) -> None:
+        self.db = db
+
+    def search(self, query: str, k: int = 5) -> list[tuple[Memory, float]]:
+        """The k memories that contain the query's words, best first, with scores."""
+        memories = self.db.list_memories()
+        texts = [memory_text(m).lower() for m in memories]
+        scores = [0.0] * len(memories)
+        for word in set(re.findall(r"\w+", query.lower())) - _FILLER:
+            # Substring match, so "beach" also finds "beaches".
+            found = [i for i, text in enumerate(texts) if word in text]
+            for i in found:
+                scores[i] += 1 / len(found)  # rare words count for more than "the"
+        scored = [(m, s) for m, s in zip(memories, scores) if s]
         scored.sort(key=lambda pair: pair[1], reverse=True)
         return scored[:k]

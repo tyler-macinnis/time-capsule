@@ -7,7 +7,7 @@ from typing import Any
 
 from ..models import Memory
 from ..storage import Database
-from .index import MemoryIndex
+from .index import KeywordIndex, MemoryIndex
 
 DEFAULT_K = 5
 MAX_K = 10
@@ -121,7 +121,7 @@ class Toolbox:
     for bad arguments.
     """
 
-    def __init__(self, db: Database, index: MemoryIndex) -> None:
+    def __init__(self, db: Database, index: MemoryIndex | KeywordIndex) -> None:
         self.db = db
         self.index = index
         self.seen: dict[str, Memory] = {}  # every memory returned so far, by id
