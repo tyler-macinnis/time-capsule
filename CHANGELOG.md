@@ -7,7 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Added
+## [3.6.0] - 2026-12-08
+
+### Added in 3.6.0
 
 - **Claude as an option for Ask your memories**, for people who cannot or do
   not want to run Ollama. In the model settings (the sliders button), set
@@ -19,7 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The API key is stored in `%APPDATA%\TimeCapsule\anthropic_key.txt`, outside
   the database, so it is never written into a backup.
 
-### Changed
+### Changed in 3.6.0
 
 - The model settings now open even when Ollama is not running, so the
   provider can be changed from there.
