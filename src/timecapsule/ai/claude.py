@@ -33,6 +33,11 @@ NO_KEY = (
     "Add your Anthropic API key first: open the model settings (the sliders "
     "button) and paste it in. You can create one at platform.claude.com."
 )
+BAD_SIGN_IN = (
+    "The Anthropic sign-in on this computer could not be used. Run ant auth "
+    "login in a terminal again, or paste an API key in the model settings "
+    "(the sliders button)."
+)
 
 
 class ClaudeError(AIError):
@@ -175,24 +180,29 @@ class ClaudeClient:
         # Imported here so the app starts, and Ollama works, without the package.
         import anthropic
 
-        key = load_key() or os.environ.get("ANTHROPIC_API_KEY", "")
-        if not key:
-            raise ClaudeError(NO_KEY)
+        key = load_key()
         try:
-            return request(anthropic.Anthropic(api_key=key, timeout=CHAT_TIMEOUT))
+            # Without a saved key the SDK looks for a credential itself:
+            # ANTHROPIC_API_KEY, then a sign-in made with `ant auth login`.
+            client = anthropic.Anthropic(api_key=key or None, timeout=CHAT_TIMEOUT)
+            if not (client.api_key or client.auth_token or client.credentials):
+                raise ClaudeError(NO_KEY)
+            return request(client)
         except anthropic.AuthenticationError as exc:
+            if not key:
+                raise ClaudeError(BAD_SIGN_IN) from exc
             raise ClaudeError(
                 "Anthropic did not accept that API key. Check it in the model "
                 "settings and ask again."
             ) from exc
         except anthropic.NotFoundError as exc:
             raise ClaudeError(
-                "That Claude model is not available to your API key. Pick "
+                "That Claude model is not available to your account. Pick "
                 "another one in the model settings."
             ) from exc
         except anthropic.RateLimitError as exc:
             raise ClaudeError(
-                "Anthropic is limiting requests for your API key right now. "
+                "Anthropic is limiting requests for your account right now. "
                 "Wait a minute and ask again."
             ) from exc
         except anthropic.APIStatusError as exc:
@@ -204,3 +214,6 @@ class ClaudeClient:
                 "Could not reach Anthropic. Check your internet connection and "
                 "ask again."
             ) from exc
+        # A sign-in whose files are broken, or whose renewal was refused.
+        except (anthropic.CredentialsError, anthropic.WorkloadIdentityError) as exc:
+            raise ClaudeError(BAD_SIGN_IN) from exc
