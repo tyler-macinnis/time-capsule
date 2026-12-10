@@ -25,7 +25,7 @@ Dependencies are pinned in [requirements.txt](../requirements.txt). App data
 python -m pytest
 ```
 
-The tests need no network, Ollama, or API key. CI runs them on every push to `main`
+The tests need no network, Ollama, or Anthropic account. CI runs them on every push to `main`
 and every pull request into it. The evals for Ask your memories need Ollama
 and are run by hand (see [Evaluation](#evaluation)).
 
@@ -40,6 +40,13 @@ This writes the portable executable to `dist/Time Capsule.exe`. If
 compiles the installer to `dist/TimeCapsule-Setup-<version>.exe` from
 [installer/timecapsule.iss](../installer/timecapsule.iss); otherwise that step is
 skipped with a notice.
+
+The installer also ships Anthropic's `ant` CLI, which carries out "Sign in
+with Anthropic". Before compiling the installer, `fetch_ant()` downloads the
+release pinned by `ANT_VERSION` into `dist/ant` and refuses it unless its
+SHA-256 equals `ANT_SHA256`. To move to a newer `ant`, change the version and
+copy the `windows_amd64` line from that release's `checksums.txt`. The
+portable executable does not contain `ant`.
 
 ## Branches
 
@@ -153,17 +160,22 @@ The dialog picks the client from the `ai_provider` setting (`ollama` or
 - **Refusals fall back server-side** (`fallbacks="default"`) on the model
   families that accept it; a refusal that still comes back is shown as a
   message.
-- **The API key** is read from `%APPDATA%\TimeCapsule\anthropic_key.txt`.
-  It is kept out of the `settings` table because settings are written into
-  backups. With no saved key the SDK resolves the credential itself:
-  `ANTHROPIC_API_KEY`, then `ANTHROPIC_AUTH_TOKEN`, then a profile written
-  by `ant auth login` (`%APPDATA%\Anthropic`). `_call` reports "no key"
-  only when the client ends up with none of these.
+- **The only credential is a Console sign-in made from the app.** The SDK
+  can use and renew a sign-in but cannot start one, so `sign_in()` runs
+  `ant auth login` (the `ant` beside the installed app, or one on `PATH`)
+  with `ANTHROPIC_CONFIG_DIR` set to `%APPDATA%\TimeCapsule\anthropic`.
+  That keeps the sign-in out of `%APPDATA%\Anthropic`, which other
+  Anthropic tools share, and out of the `settings` table, which is written
+  into backups. `_call` loads that profile and passes it as
+  `anthropic.Anthropic(config=...)`, so the SDK never falls back to
+  `ANTHROPIC_API_KEY` or another profile. API keys are not read at all.
 - `anthropic` is imported inside the client, so the app starts and Ollama
   works even if the package is missing.
 
-The Claude path has unit tests with the SDK stubbed. It has not been run
-through the evals below; `evals/run_evals.py` only drives Ollama.
+The Claude path has unit tests with the SDK and `ant` stubbed; one test
+hands a profile in the documented shape to the real SDK. A real browser
+sign-in is not covered by any test. The path has not been run through the
+evals below; `evals/run_evals.py` only drives Ollama.
 
 ### Evaluation
 
