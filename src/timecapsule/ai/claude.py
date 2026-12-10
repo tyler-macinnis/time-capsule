@@ -1,5 +1,8 @@
 """Claude (Anthropic API) as the chat model, for people without Ollama.
 
+The only credential is a sign-in to an Anthropic Console account, made from
+the app. API keys are not read: not a saved one, not ANTHROPIC_API_KEY.
+
 Implements LLMClient by translating the Ollama-style messages the ask loop
 builds into Anthropic's format and back. There is no embed(): Anthropic has
 no embedding model, so ask() is called with embed_model=None.
@@ -7,7 +10,11 @@ no embedding model, so ask() is called with embed_model=None.
 
 from __future__ import annotations
 
+import json
 import os
+import shutil
+import subprocess
+import sys
 from collections.abc import Callable
 from typing import Any
 
@@ -16,7 +23,12 @@ from .client import CHAT_TIMEOUT, AIError
 from .tools import TOOL_SPECS
 
 DEFAULT_CLAUDE_MODEL = "claude-opus-5-5"
-KEY_NAME = "anthropic_key.txt"
+# The Console sign-in made with "Sign in with Anthropic" lives in this folder
+# beside the database, not in it: settings go into backups. It is the app's
+# own: %APPDATA%\Anthropic, which other Anthropic tools share, is never used.
+SIGN_IN_DIR = "anthropic"
+# ant gives up by itself after five minutes; this only stops a hung process.
+SIGN_IN_TIMEOUT = 330
 MAX_TOKENS = 16000
 # A request the safety classifiers decline is re-run on another Claude model
 # by the API itself. Only these model families accept the parameter.
@@ -29,14 +41,17 @@ FALLBACK_MODELS = (
     "claude-sonnet-5-5",
 )
 
-NO_KEY = (
-    "Add your Anthropic API key first: open the model settings (the sliders "
-    "button) and paste it in. You can create one at platform.claude.com."
+NOT_SIGNED_IN = (
+    "Sign in to Anthropic first: open the model settings (the sliders button) "
+    "and click Sign in with Anthropic."
 )
 BAD_SIGN_IN = (
-    "The Anthropic sign-in on this computer could not be used. Run ant auth "
-    "login in a terminal again, or paste an API key in the model settings "
-    "(the sliders button)."
+    "Your Anthropic sign-in could not be used. Sign in again in the model "
+    "settings (the sliders button)."
+)
+NO_ANT = (
+    "Signing in needs the installed version of Time Capsule, which includes "
+    "Anthropic's sign-in tool. The portable copy does not have it."
 )
 
 
@@ -44,28 +59,86 @@ class ClaudeError(AIError):
     """A failure whose message is already written for the user."""
 
 
-def _key_file() -> str:
-    return os.path.join(storage.APP_DIR, KEY_NAME)
+def _sign_in_dir() -> str:
+    return os.path.join(storage.APP_DIR, SIGN_IN_DIR)
 
 
-def load_key() -> str:
-    """The saved API key, or "" if there is none."""
+def _ant() -> str | None:
+    """Anthropic's ant CLI: the one the installer puts beside the app, or one
+    on PATH (the portable copy, or running from source)."""
+    beside = os.path.join(os.path.dirname(sys.executable), "ant", "ant.exe")
+    return beside if os.path.exists(beside) else shutil.which("ant")
+
+
+def _run_ant(command: str) -> None:
+    """Run ``ant auth <command>`` against the app's own sign-in folder."""
+    ant = _ant()
+    if not ant:
+        raise ClaudeError(NO_ANT)
+    # Nothing inherited may point ant at another tool's key, profile or folder.
+    env = {k: v for k, v in os.environ.items() if not k.startswith("ANTHROPIC_")}
+    env["ANTHROPIC_CONFIG_DIR"] = _sign_in_dir()
     try:
-        with open(_key_file(), encoding="utf-8") as fh:
-            return fh.read().strip()
-    except OSError:
-        return ""
+        done = subprocess.run(
+            [ant, "auth", command],
+            env=env,
+            # No console: without this ant would wait for a code to be pasted.
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            timeout=SIGN_IN_TIMEOUT,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise ClaudeError("Signing in did not finish. Try again.") from exc
+    if done.returncode:
+        lines = done.stderr.strip().splitlines() or ["no reason given"]
+        reason = lines[-1].removeprefix("Code: ")
+        raise ClaudeError(f"Signing in did not finish ({reason}). Try again.")
 
 
-def save_key(key: str) -> None:
-    """Keep the key beside the database, not in it: settings go into backups.
+def sign_in() -> None:
+    """Sign in to an Anthropic Console account. The SDK can use and renew a
+    sign-in but cannot start one, so this runs ``ant auth login``: it opens
+    the browser and blocks until the user approves there (up to five minutes).
 
-    shortcut: plain text in the user's profile; move to Windows Credential
-    Manager if the app is ever used on shared accounts.
+    shortcut: the wait cannot be cancelled; add a Cancel button that stops
+    the process if people ask for one.
     """
-    os.makedirs(storage.APP_DIR, exist_ok=True)
-    with open(_key_file(), "w", encoding="utf-8") as fh:
-        fh.write(key.strip())
+    _run_ant("login")
+
+
+def sign_out() -> None:
+    """Revoke the sign-in where possible, and always remove it from here."""
+    try:
+        _run_ant("logout")
+    except ClaudeError:
+        pass  # offline, or no ant: the copy on this computer still goes
+    shutil.rmtree(_sign_in_dir(), ignore_errors=True)
+
+
+def sign_in_config() -> dict[str, Any] | None:
+    """The app's own sign-in, as ``anthropic.Anthropic(config=...)`` takes it,
+    or None when nobody has signed in."""
+    folder = _sign_in_dir()
+    try:
+        with open(os.path.join(folder, "configs", "default.json"), encoding="utf-8") as fh:
+            config = json.load(fh)
+    except (OSError, ValueError):
+        return None
+    if not isinstance(config, dict):
+        return None
+    auth = config.get("authentication")
+    if isinstance(auth, dict):
+        # The SDK looks under its default folder unless told where the tokens are.
+        auth.setdefault(
+            "credentials_path", os.path.join(folder, "credentials", "default.json")
+        )
+    return config
+
+
+def signed_in() -> bool:
+    return sign_in_config() is not None
 
 
 def _tools(specs: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -180,21 +253,15 @@ class ClaudeClient:
         # Imported here so the app starts, and Ollama works, without the package.
         import anthropic
 
-        key = load_key()
+        config = sign_in_config()
+        if not config:
+            raise ClaudeError(NOT_SIGNED_IN)
         try:
-            # Without a saved key the SDK looks for a credential itself:
-            # ANTHROPIC_API_KEY, then a sign-in made with `ant auth login`.
-            client = anthropic.Anthropic(api_key=key or None, timeout=CHAT_TIMEOUT)
-            if not (client.api_key or client.auth_token or client.credentials):
-                raise ClaudeError(NO_KEY)
-            return request(client)
+            # config= is the only credential: with it the SDK does not look at
+            # ANTHROPIC_API_KEY or at a sign-in another tool has made.
+            return request(anthropic.Anthropic(config=config, timeout=CHAT_TIMEOUT))
         except anthropic.AuthenticationError as exc:
-            if not key:
-                raise ClaudeError(BAD_SIGN_IN) from exc
-            raise ClaudeError(
-                "Anthropic did not accept that API key. Check it in the model "
-                "settings and ask again."
-            ) from exc
+            raise ClaudeError(BAD_SIGN_IN) from exc
         except anthropic.NotFoundError as exc:
             raise ClaudeError(
                 "That Claude model is not available to your account. Pick "
@@ -214,6 +281,6 @@ class ClaudeClient:
                 "Could not reach Anthropic. Check your internet connection and "
                 "ask again."
             ) from exc
-        # A sign-in whose files are broken, or whose renewal was refused.
+        # A sign-in whose files are damaged, or whose renewal was refused.
         except (anthropic.CredentialsError, anthropic.WorkloadIdentityError) as exc:
             raise ClaudeError(BAD_SIGN_IN) from exc
