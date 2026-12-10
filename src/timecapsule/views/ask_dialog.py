@@ -43,8 +43,9 @@ OLLAMA_HINT = (
     "re-indexes your memories on the next question."
 )
 CLAUDE_HINT = (
-    "Needs an Anthropic API key (platform.claude.com), billed per question "
-    "by Anthropic. The key is kept on this computer and left out of backups."
+    "Needs an Anthropic API key (platform.claude.com) or an ant auth login "
+    "sign-in, billed per question by Anthropic. The key is kept on this "
+    "computer and left out of backups."
 )
 OLLAMA_PRIVACY = "Answered on this computer by Ollama. Nothing leaves your machine."
 CLAUDE_PRIVACY = (
