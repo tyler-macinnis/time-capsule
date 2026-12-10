@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.9.0] - 2026-12-10
+
 ### Changed in 3.9.0
 
 - **A larger calendar for a memory's date.** The **Date** button in the
