@@ -104,8 +104,8 @@ memories it came from. There are two ways to power it:
 | --- | --- | --- |
 | Where it runs | On your computer | Anthropic's servers |
 | What leaves your computer | Nothing | Your question and the memories looked up to answer it |
-| Cost | Free | Paid per question to Anthropic |
-| Setup | Install Ollama and about 5 GB of models | Paste an API key |
+| Cost | Free | Paid per question from your Anthropic API credits |
+| Setup | Install Ollama and about 5 GB of models | Sign in with an Anthropic Console account |
 
 Everything else in Time Capsule works the same without either.
 
@@ -125,29 +125,34 @@ Everything else in Time Capsule works the same without either.
 
 ### One-time setup with Claude
 
-Use this if you cannot or do not want to run Ollama.
+Use this if you cannot or do not want to run Ollama. It needs the installed
+version of Time Capsule (the setup program), not the portable copy.
 
-1. Create an API key at [platform.claude.com](https://platform.claude.com).
-   This is a pay-as-you-go developer account, separate from a claude.ai
-   subscription. Max, Ultra, and Team plans include monthly API credits you
-   can claim for it under **Settings → Billing** on claude.ai.
-2. Open **⋮ menu → Ask your memories** and click the sliders button next to
+1. Open **⋮ menu → Ask your memories** and click the sliders button next to
    **Ask**.
-3. Set **Answer with** to **Claude (Anthropic, online)**.
-4. Paste the key into **Anthropic API key**.
+2. Set **Answer with** to **Claude (Anthropic, online)**.
+3. Click **Sign in with Anthropic**. Your browser opens
+   [platform.claude.com](https://platform.claude.com). Sign in to your
+   Anthropic Console account, or create one, and approve the request. You
+   have five minutes.
+4. Back in Time Capsule, the model list fills in and the button changes to
+   **Sign out of Anthropic**.
+
+Each question is billed to that account's API credits. A Console account is
+a developer account, separate from a claude.ai subscription. Max, Ultra, and
+Team plans include monthly API credits you can claim for it under
+**Settings → Billing** on claude.ai. Time Capsule does not accept API keys.
 
 With Claude selected, each question sends your question and the memories
 Claude looks up (titles, dates, categories, and notes) to Anthropic. Photos
 are never sent. The line at the bottom of the dialog always says which mode
 you are in. To go back, set **Answer with** to **Ollama**.
 
-The key is stored in plain text in `%APPDATA%\TimeCapsule\anthropic_key.txt`
-and is not included in backups. To remove it, clear the field.
-
-If you use Anthropic's `ant` command-line tool, you can skip the key: run
-`ant auth login`, leave **Anthropic API key** empty, and Time Capsule uses
-that sign-in. It is the same kind of developer account, billed per question,
-not a claude.ai login, and it has to be renewed every few weeks.
+The sign-in is stored in `%APPDATA%\TimeCapsule\anthropic`. It is not
+included in backups and is separate from any other Anthropic tool on the
+computer. It runs out after a few weeks: when Time Capsule says the sign-in
+could not be used, sign in again. To remove it, click **Sign out of
+Anthropic**.
 
 Claude finds memories by matching words rather than meaning, so a question
 that uses different words from the memory can miss. Rephrase with words the
@@ -182,14 +187,14 @@ Click the sliders button next to **Ask** to choose the models:
 - **Answer with** switches between Ollama and Claude.
 - **Chat model** answers the question. With Ollama, the list shows the
   models you have pulled that support tool calling. With Claude, it shows
-  the models your API key can use; the default is Claude Opus 5.5, and
+  the models your account can use; the default is Claude Opus 5.5, and
   smaller models cost less per question.
 - **Search model** (Ollama only) finds the relevant memories. The list shows
   the embedding models you have pulled. Changing it re-indexes your memories
   on the next question.
 
 To add an Ollama model to a list, run `ollama pull <name>` and reopen the
-picker. Your choices are remembered and included in backups; the API key is
+picker. Your choices are remembered and included in backups; the sign-in is
 not.
 
 ### If it does not work
@@ -199,9 +204,10 @@ not.
 | Ollama isn't running | Start Ollama from the Start menu, then ask again, or switch to Claude |
 | The model is not installed | Run the `ollama pull` command shown in the message |
 | Ollama took too long | Ask again; the first question is the slowest |
-| Add your Anthropic API key first | Paste the key in the model settings (the sliders button) |
-| Anthropic did not accept that API key | Check the key for missing characters, or create a new one |
-| The Anthropic sign-in on this computer could not be used | Run `ant auth login` again, or paste an API key instead |
+| Sign in to Anthropic first | Click **Sign in with Anthropic** in the model settings (the sliders button) |
+| Your Anthropic sign-in could not be used | It has run out or been revoked: sign in again |
+| Signing in did not finish | Approve the request in your browser within five minutes, then try again |
+| Signing in needs the installed version | Install Time Capsule with the setup program; the portable copy cannot sign in |
 | That Claude model is not available | Pick another chat model |
 | Anthropic is limiting requests | Wait a minute and ask again |
 | Could not reach Anthropic | Check your internet connection |
