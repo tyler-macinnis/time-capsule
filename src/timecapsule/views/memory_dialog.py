@@ -4,13 +4,14 @@ from __future__ import annotations
 
 import os
 from collections.abc import Callable
-from datetime import date, datetime
+from datetime import date
 
 import flet as ft
 
 from .. import storage
 from ..models import Memory
 from ..state import AppState
+from .date_dialog import DateDialog
 
 SWATCHES = [
     "#E91E63",
@@ -193,21 +194,12 @@ class MemoryDialog:
         self.photo_row.controls = tiles
 
     def _pick_date(self, _) -> None:
-        dp = ft.DatePicker(
-            value=self.day,
-            first_date=date(date.min.year, 1, 1),
-            last_date=date(date.max.year, 12, 31),
-            help_text="Any date works — past or future",
-            on_change=self._date_changed,
-        )
-        self.page.show_dialog(dp)
+        DateDialog(self.page, self.day, self._date_picked).open()
 
-    def _date_changed(self, e: ft.ControlEvent) -> None:
-        if e.control.value:
-            value = e.control.value
-            self.day = value.date() if isinstance(value, datetime) else value
-            self.date_btn.content = self.day.strftime("%B %d, %Y")
-            self.date_btn.update()
+    def _date_picked(self, day: date) -> None:
+        self.day = day
+        self.date_btn.content = day.strftime("%B %d, %Y")
+        self.date_btn.update()
 
     async def _add_photos(self) -> None:
         files = await self.picker.pick_files(
