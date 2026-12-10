@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.8.0] - 2026-12-10
+
 ### Added in 3.8.0
 
 - **Sign in with Anthropic.** With **Answer with** set to Claude, the model
