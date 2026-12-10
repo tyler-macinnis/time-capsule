@@ -153,9 +153,12 @@ The dialog picks the client from the `ai_provider` setting (`ollama` or
 - **Refusals fall back server-side** (`fallbacks="default"`) on the model
   families that accept it; a refusal that still comes back is shown as a
   message.
-- **The API key** is read from `%APPDATA%\TimeCapsule\anthropic_key.txt`,
-  then `ANTHROPIC_API_KEY`. It is kept out of the `settings` table because
-  settings are written into backups.
+- **The API key** is read from `%APPDATA%\TimeCapsule\anthropic_key.txt`.
+  It is kept out of the `settings` table because settings are written into
+  backups. With no saved key the SDK resolves the credential itself:
+  `ANTHROPIC_API_KEY`, then `ANTHROPIC_AUTH_TOKEN`, then a profile written
+  by `ant auth login` (`%APPDATA%\Anthropic`). `_call` reports "no key"
+  only when the client ends up with none of these.
 - `anthropic` is imported inside the client, so the app starts and Ollama
   works even if the package is missing.
 

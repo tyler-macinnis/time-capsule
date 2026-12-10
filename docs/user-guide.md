@@ -128,8 +128,9 @@ Everything else in Time Capsule works the same without either.
 Use this if you cannot or do not want to run Ollama.
 
 1. Create an API key at [platform.claude.com](https://platform.claude.com).
-   This is a pay-as-you-go developer account. A claude.ai subscription
-   (Pro or Max) does not include it.
+   This is a pay-as-you-go developer account, separate from a claude.ai
+   subscription. Max, Ultra, and Team plans include monthly API credits you
+   can claim for it under **Settings → Billing** on claude.ai.
 2. Open **⋮ menu → Ask your memories** and click the sliders button next to
    **Ask**.
 3. Set **Answer with** to **Claude (Anthropic, online)**.
@@ -142,6 +143,11 @@ you are in. To go back, set **Answer with** to **Ollama**.
 
 The key is stored in plain text in `%APPDATA%\TimeCapsule\anthropic_key.txt`
 and is not included in backups. To remove it, clear the field.
+
+If you use Anthropic's `ant` command-line tool, you can skip the key: run
+`ant auth login`, leave **Anthropic API key** empty, and Time Capsule uses
+that sign-in. It is the same kind of developer account, billed per question,
+not a claude.ai login, and it has to be renewed every few weeks.
 
 Claude finds memories by matching words rather than meaning, so a question
 that uses different words from the memory can miss. Rephrase with words the
@@ -195,6 +201,7 @@ not.
 | Ollama took too long | Ask again; the first question is the slowest |
 | Add your Anthropic API key first | Paste the key in the model settings (the sliders button) |
 | Anthropic did not accept that API key | Check the key for missing characters, or create a new one |
+| The Anthropic sign-in on this computer could not be used | Run `ant auth login` again, or paste an API key instead |
 | That Claude model is not available | Pick another chat model |
 | Anthropic is limiting requests | Wait a minute and ask again |
 | Could not reach Anthropic | Check your internet connection |
