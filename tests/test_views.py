@@ -286,6 +286,86 @@ def test_memory_dialog_delete_also_drops_photos_added_in_the_dialog(
     assert not os.path.exists(storage.photo_path(added))
 
 
+# -------------------------------------------------------------- date dialog
+
+
+def _day_buttons(dlg) -> dict[str, ft.Control]:
+    return {
+        c.content: c
+        for c in walk(dlg.dialog)
+        if isinstance(c, (ft.Button, ft.OutlinedButton, ft.TextButton))
+        and str(c.content).isdigit()
+    }
+
+
+def test_date_dialog_shows_the_month_with_the_chosen_day_filled():
+    from timecapsule.views.date_dialog import DateDialog
+
+    dlg = DateDialog(_stub_page(), date(2026, 12, 10), _noop)
+
+    assert (dlg.month_dd.value, dlg.year_field.value) == ("12", "2026")
+    days = _day_buttons(dlg)
+    assert list(days) == [str(d) for d in range(1, 32)]
+    assert [d for d, b in days.items() if isinstance(b, ft.FilledButton)] == ["10"]
+    assert len(dlg.grid.controls) == 6  # fixed height: no jump between months
+    assert texts(dlg.dialog)[:7] == ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
+    first_week = dlg.grid.controls[0].controls
+    assert [type(c) for c in first_week[:2]] == [ft.Container] * 2  # Dec 1 is a Tue
+    assert first_week[2].content == "1"
+
+
+def test_date_dialog_navigates_by_arrows_month_and_typed_year():
+    from timecapsule.views.date_dialog import DateDialog
+
+    dlg = DateDialog(_stub_page(), date(2026, 12, 10), _noop)
+
+    dlg._step(1)
+    assert (dlg.month_dd.value, dlg.year_field.value) == ("1", "2027")
+    assert not any(isinstance(b, ft.FilledButton) for b in _day_buttons(dlg).values())
+
+    dlg.year_field.value = "1987"
+    dlg._year_changed(None)
+    dlg.month_dd.value = "2"
+    dlg._month_selected(None)
+    assert (dlg.year, dlg.month) == (1987, 2)
+    assert list(_day_buttons(dlg))[-1] == "28"
+
+    for typed in ("", "0"):  # mid-edit or out of range: keep showing the last month
+        dlg.year_field.value = typed
+        dlg._year_changed(None)
+        assert dlg.year == 1987
+
+    first = DateDialog(_stub_page(), date.min, _noop)
+    first._step(-1)
+    assert (first.year, first.month) == (1, 1)
+    first._today(None)
+    today = date.today()
+    assert (first.year, first.month) == (today.year, today.month)
+    assert isinstance(_day_buttons(first)[str(today.day)], ft.OutlinedButton)
+    last = DateDialog(_stub_page(), date.max, _noop)
+    last._step(1)
+    assert (last.year, last.month) == (9999, 12)
+
+
+def test_date_dialog_click_on_a_day_reports_it_and_memory_dialog_opens_it(state):
+    from types import SimpleNamespace
+
+    from timecapsule.views.date_dialog import DateDialog
+    from timecapsule.views.memory_dialog import MemoryDialog
+
+    picked = []
+    dlg = DateDialog(_stub_page(), date(2026, 12, 10), picked.append)
+    dlg._step(-1)
+    _day_buttons(dlg)["24"].on_click(None)
+    assert picked == [date(2026, 11, 24)]
+
+    page = _stub_page()
+    shown = []
+    page.show_dialog = shown.append
+    MemoryDialog(page, state, None, _noop)._pick_date(None)
+    assert len(_day_buttons(SimpleNamespace(dialog=shown[0]))) >= 28
+
+
 # --------------------------------------------------------------- ask dialog
 
 
