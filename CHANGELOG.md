@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.7.0] - 2026-12-10
+
+### Added in 3.7.0
+
+- **Ask your memories can use an `ant auth login` sign-in instead of a
+  pasted key.** With the **Anthropic API key** field left empty, Claude is
+  reached with the credential the Anthropic SDK finds on the computer: the
+  `ANTHROPIC_API_KEY` variable, or a sign-in made with Anthropic's `ant`
+  command-line tool. This is still an Anthropic Console account billed per
+  question, not a claude.ai login.
+
 ## [3.6.0] - 2026-12-08
 
 ### Added in 3.6.0

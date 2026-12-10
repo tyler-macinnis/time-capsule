@@ -3,6 +3,7 @@ with the Anthropic SDK client stubbed out (no network, no key)."""
 
 from __future__ import annotations
 
+import os
 from types import SimpleNamespace
 
 import anthropic
@@ -32,7 +33,8 @@ def response(*blocks, stop_reason: str = "end_turn") -> SimpleNamespace:
 def sdk(monkeypatch):
     """Replace anthropic.Anthropic; returns the stub, which records requests
     and answers them from ``replies`` (an exception is raised instead)."""
-    stub = SimpleNamespace(requests=[], replies=[], init=[], models=[])
+    # credentials: what the SDK finds by itself, such as an `ant auth login`.
+    stub = SimpleNamespace(requests=[], replies=[], init=[], models=[], credentials=None)
 
     def create(**request):
         stub.requests.append(request)
@@ -44,6 +46,9 @@ def sdk(monkeypatch):
     def client(**kwargs):
         stub.init.append(kwargs)
         return SimpleNamespace(
+            api_key=kwargs.get("api_key"),
+            auth_token=None,
+            credentials=stub.credentials,
             beta=SimpleNamespace(messages=SimpleNamespace(create=create)),
             models=SimpleNamespace(list=lambda: iter(stub.models)),
         )
@@ -199,16 +204,29 @@ def test_list_models(sdk):
     assert ClaudeClient().list_models() == [{"name": "claude-opus-5-5"}, {"name": "b"}]
 
 
-def test_no_key_is_reported_before_any_request(sdk, monkeypatch):
+def test_without_a_saved_key_the_sdk_finds_the_sign_in(sdk):
     save_key("")
+    sdk.credentials = object()
+    sdk.replies = [response(text("hi"))]
+
+    reply = ClaudeClient().chat("m", [{"role": "user", "content": "Q"}])
+
+    assert reply["content"] == "hi"
+    assert sdk.init == [{"api_key": None, "timeout": 180.0}]
+
+
+def test_no_key_and_no_sign_in_is_reported_before_any_request(temp_storage, monkeypatch):
+    # The real SDK, so its own credential lookup is what gets checked. It
+    # looks for a sign-in under APPDATA, or under the home folder elsewhere.
+    for name in [n for n in os.environ if n.startswith("ANTHROPIC_")]:
+        monkeypatch.delenv(name)
+    for name in ("APPDATA", "USERPROFILE", "HOME"):
+        monkeypatch.setenv(name, str(temp_storage))
     with pytest.raises(ClaudeError, match="Add your Anthropic API key"):
         ClaudeClient().chat("m", [{"role": "user", "content": "Q"}])
-    assert sdk.init == []
 
     monkeypatch.setenv("ANTHROPIC_API_KEY", "from-env")
-    sdk.replies = [response(text("hi"))]
-    ClaudeClient().chat("m", [{"role": "user", "content": "Q"}])
-    assert sdk.init[0]["api_key"] == "from-env"
+    assert ClaudeClient()._call(lambda client: client.api_key) == "from-env"
 
 
 def _status(cls, code: int):
@@ -229,11 +247,21 @@ _REQUEST = httpx2.Request("POST", "https://api.anthropic.com/v1/messages")
         (_status(anthropic.BadRequestError, 400), "Claude returned an error:"),
         (anthropic.APITimeoutError(request=_REQUEST), "took too long"),
         (anthropic.APIConnectionError(request=_REQUEST), "Could not reach Anthropic"),
+        (anthropic.CredentialsError("unreadable"), "sign-in on this computer"),
+        (anthropic.WorkloadIdentityError("expired"), "sign-in on this computer"),
     ],
 )
 def test_sdk_failures_become_messages_for_the_user(sdk, failure, expected):
     sdk.replies = [failure]
     with pytest.raises(ClaudeError, match=expected):
+        ClaudeClient().chat("m", [{"role": "user", "content": "Q"}])
+
+
+def test_a_rejected_sign_in_is_not_blamed_on_a_key(sdk):
+    save_key("")
+    sdk.credentials = object()
+    sdk.replies = [_status(anthropic.AuthenticationError, 401)]
+    with pytest.raises(ClaudeError, match="sign-in on this computer"):
         ClaudeClient().chat("m", [{"role": "user", "content": "Q"}])
 
 
