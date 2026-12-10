@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.9.0] - 2026-12-10
+
+### Changed in 3.9.0
+
+- **A larger calendar for a memory's date.** The **Date** button in the
+  add and edit dialog now opens a bigger month calendar. Choose any month
+  from a list, type the year to jump straight to it, or step month by month
+  with the arrows; **Today** returns to the current month. Clicking a day
+  picks it and closes the calendar.
+
 ## [3.8.0] - 2026-12-10
 
 ### Added in 3.8.0

@@ -67,8 +67,10 @@ timeline.
 ### Adding a memory
 
 1. Click the **+** button in the bottom-right corner.
-2. Enter a title (required) and pick a date. Any date from 1800 to 2100
-   works, so old birthdays and events fit.
+2. Enter a title (required) and pick a date. The **Date** button opens a
+   calendar: choose the month from the list, type the year, or use the
+   arrows, then click the day. Any year works, so old birthdays and events
+   fit.
 3. Optionally add notes, a category, and photos.
 4. Click **Save**.
 
