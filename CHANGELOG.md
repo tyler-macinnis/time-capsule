@@ -7,6 +7,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added in 3.8.0
+
+- **Sign in with Anthropic.** With **Answer with** set to Claude, the model
+  settings have a **Sign in with Anthropic** button. It opens your browser,
+  you approve with your Anthropic Console account, and Ask your memories is
+  ready, with no key to create or paste. Each question is billed to that
+  account's API credits. **Sign out of Anthropic** revokes the sign-in and
+  removes it from the computer.
+- The installer now includes Anthropic's `ant` command-line tool
+  (Apache-2.0), which carries out the sign-in. It is installed in an `ant`
+  folder beside the app, with its license.
+- The sign-in is kept in `%APPDATA%\TimeCapsule\anthropic`, outside backups
+  and separate from the sign-in other Anthropic tools share.
+
+### Removed in 3.8.0
+
+- **API keys are no longer accepted.** The **Anthropic API key** field is
+  gone, and Time Capsule no longer reads a saved key, the
+  `ANTHROPIC_API_KEY` variable, or an `ant auth login` made in a terminal.
+  If an earlier version saved a key, delete
+  `%APPDATA%\TimeCapsule\anthropic_key.txt`.
+- The portable copy can no longer answer with Claude, because signing in
+  needs the `ant` tool that only the installer includes. Ollama works in
+  both as before.
+
 ## [3.7.0] - 2026-12-10
 
 ### Added in 3.7.0

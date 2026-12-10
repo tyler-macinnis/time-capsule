@@ -63,8 +63,9 @@ Rules that span files:
   synchronously on purpose, so no other handler can touch the closed
   database.
 - **Settings are string key/value pairs and are written into backups.**
-  Secrets therefore stay out of the `settings` table; the Anthropic API key
-  lives in `anthropic_key.txt` beside the database.
+  Secrets therefore stay out of the `settings` table; the Anthropic sign-in
+  lives in an `anthropic/` folder beside the database. API keys are not
+  accepted.
 - **The `embeddings` table is derived data**, rebuilt on demand and left out
   of backups.
 - **`VERSION` in `src/timecapsule/__init__.py` is the single source of the
@@ -75,7 +76,7 @@ Rules that span files:
 
 - The autouse `temp_storage` fixture in `tests/conftest.py` points every
   storage path at a per-test temp directory, so tests never touch real user
-  data and need no network, Ollama, or API key.
+  data and need no network, Ollama, or Anthropic account.
 - `tests/fakes.py` provides `FakeClient`, an `LLMClient` with deterministic
   embeddings and scripted chat replies. The Claude client is tested with the
   SDK stubbed.

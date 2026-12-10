@@ -14,8 +14,9 @@ from ..ai.claude import (
     DEFAULT_CLAUDE_MODEL,
     ClaudeClient,
     ClaudeError,
-    load_key,
-    save_key,
+    sign_in,
+    sign_out,
+    signed_in,
 )
 from ..ai.client import (
     DEFAULT_CHAT_MODEL,
@@ -43,9 +44,15 @@ OLLAMA_HINT = (
     "re-indexes your memories on the next question."
 )
 CLAUDE_HINT = (
-    "Needs an Anthropic API key (platform.claude.com) or an ant auth login "
-    "sign-in, billed per question by Anthropic. The key is kept on this "
-    "computer and left out of backups."
+    "Sign in with an Anthropic Console account (platform.claude.com). Each "
+    "question is billed to that account's API credits. The sign-in stays on "
+    "this computer and out of backups."
+)
+SIGN_IN = "Sign in with Anthropic"
+SIGN_OUT = "Sign out of Anthropic"
+SIGNING_IN = (
+    "Approve the sign-in in the browser tab that just opened. Time Capsule "
+    "waits up to five minutes."
 )
 OLLAMA_PRIVACY = "Answered on this computer by Ollama. Nothing leaves your machine."
 CLAUDE_PRIVACY = (
@@ -127,13 +134,7 @@ class AskDialog:
             ],
             on_select=self._set_provider,
         )
-        self.key_field = ft.TextField(
-            label="Anthropic API key",
-            password=True,
-            can_reveal_password=True,
-            on_blur=self._save_key,
-            on_submit=self._save_key,
-        )
+        self.sign_in_button = ft.OutlinedButton(SIGN_IN, on_click=self._sign_in_or_out)
         self.models_hint = ft.Text("", size=11, color=ft.Colors.ON_SURFACE_VARIANT)
         self.privacy = ft.Text(
             CLAUDE_PRIVACY if self._claude() else OLLAMA_PRIVACY,
@@ -148,7 +149,7 @@ class AskDialog:
         self.models = ft.Column(
             [
                 ft.Row([self.provider_dd]),
-                self.key_field,
+                self.sign_in_button,
                 ft.Row([self.chat_dd, self.embed_dd], spacing=10),
                 self.models_hint,
             ],
@@ -251,17 +252,24 @@ class AskDialog:
         self._show("")
         await self._fill_models()
 
-    async def _save_key(self, _=None) -> None:
-        key = (self.key_field.value or "").strip()
-        if key == load_key():
+    async def _sign_in_or_out(self, _=None) -> None:
+        if self.sign_in_button.disabled:
             return
+        signing_in = not signed_in()
+        self.sign_in_button.disabled = True
+        self._show(SIGNING_IN if signing_in else "")
+        problem = ""
         try:
-            save_key(key)
-        except OSError:
-            self._show("Could not save the API key.")
-            return
+            # Signing in blocks until the user approves in the browser.
+            await asyncio.to_thread(sign_in if signing_in else sign_out)
+        except ClaudeError as exc:
+            problem = str(exc)
+        finally:
+            self.sign_in_button.disabled = False
         self._show("")
-        await self._fill_models()  # the model list needs the key
+        await self._fill_models()  # relabels the button, reloads the model list
+        if problem:
+            self._show(problem)
 
     async def _fill_models(self) -> None:
         """Show the model settings, filled from what the provider offers."""
@@ -269,7 +277,7 @@ class AskDialog:
         try:
             installed = await asyncio.to_thread(self._client().list_models)
         except AIError as exc:
-            # Still open the settings: the fix may be a key or another provider.
+            # Still open the settings: the fix may be signing in or another provider.
             self._show(error_message(exc))
             installed = []
         chat, embed = self._models()
@@ -284,8 +292,8 @@ class AskDialog:
             ]
             dropdown.value = current
         self.provider_dd.value = "claude" if claude else "ollama"
-        self.key_field.visible = claude
-        self.key_field.value = load_key() if claude else ""
+        self.sign_in_button.visible = claude
+        self.sign_in_button.content = SIGN_OUT if claude and signed_in() else SIGN_IN
         self.models_hint.value = CLAUDE_HINT if claude else OLLAMA_HINT
         self.models.visible = True
         self.page.update()

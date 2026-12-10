@@ -504,13 +504,12 @@ def test_ask_dialog_friendly_errors(populated_state):
         assert dlg.ask_button.disabled is False  # ready for another try
 
 
-def test_ask_dialog_switching_to_claude_shows_key_field_and_privacy_line(state):
+def test_ask_dialog_switching_to_claude_shows_sign_in_and_privacy_line(state):
     import asyncio
     from types import SimpleNamespace
 
     from fakes import FakeClient
 
-    from timecapsule.ai.claude import load_key
     from timecapsule.views.ask_dialog import AskDialog
 
     client = FakeClient(models=[{"name": "claude-opus-5-5"}, {"name": "claude-haiku-5-5"}])
@@ -518,27 +517,21 @@ def test_ask_dialog_switching_to_claude_shows_key_field_and_privacy_line(state):
     assert "Nothing leaves your machine" in dlg.privacy.value
     _toggle_models(dlg)
     assert dlg.provider_dd.value == "ollama"
-    assert dlg.key_field.visible is False
+    assert dlg.sign_in_button.visible is False
 
     choice = SimpleNamespace(control=SimpleNamespace(value="claude"))
     asyncio.run(dlg.provider_dd.on_select(choice))
 
     assert state.db.get_settings()["ai_provider"] == "claude"
     assert "sent to Anthropic" in dlg.privacy.value
-    assert dlg.key_field.visible is True
+    assert dlg.sign_in_button.visible is True
+    assert not hasattr(dlg, "key_field")  # signing in is the only way
     assert dlg.embed_dd.visible is False
     assert [o.key for o in dlg.chat_dd.options] == [
         "claude-haiku-5-5",
         "claude-opus-5-5",
     ]
     assert dlg.chat_dd.value == "claude-opus-5-5"
-
-    dlg.key_field.value = " my-key "
-    asyncio.run(dlg.key_field.on_blur(None))
-    assert load_key() == "my-key"
-    assert dlg.key_field.value == "my-key"
-    # The key is a file beside the database, so it stays out of backups.
-    assert "my-key" not in str(state.db.get_settings())
 
     # A new dialog remembers the provider.
     assert "sent to Anthropic" in AskDialog(_stub_page(), state, _noop).privacy.value
@@ -574,11 +567,65 @@ def test_ask_dialog_with_claude_uses_its_model_and_never_embeds(populated_state)
 def test_ask_dialog_shows_claude_errors_as_written(populated_state):
     from fakes import FakeClient
 
-    from timecapsule.ai.claude import NO_KEY, ClaudeError
+    from timecapsule.ai.claude import NOT_SIGNED_IN, ClaudeError
     from timecapsule.views.ask_dialog import AskDialog
 
-    dlg = AskDialog(_stub_page(), populated_state, _noop, FakeClient([ClaudeError(NO_KEY)]))
+    dlg = AskDialog(_stub_page(), populated_state, _noop, FakeClient([ClaudeError(NOT_SIGNED_IN)]))
 
     _ask(dlg)
 
-    assert dlg.answer.value == NO_KEY
+    assert dlg.answer.value == NOT_SIGNED_IN
+
+def _claude_dialog(state):
+    from fakes import FakeClient
+
+    from timecapsule.views.ask_dialog import AskDialog
+
+    state.set_setting("ai_provider", "claude")
+    dlg = AskDialog(
+        _stub_page(), state, _noop, FakeClient(models=[{"name": "claude-opus-5-5"}])
+    )
+    _toggle_models(dlg)
+    return dlg
+
+
+def test_ask_dialog_signs_in_and_out_of_anthropic(state, monkeypatch):
+    import asyncio
+
+    from timecapsule.views import ask_dialog
+
+    sign_ins = []
+    monkeypatch.setattr(ask_dialog, "signed_in", lambda: bool(sign_ins))
+    monkeypatch.setattr(ask_dialog, "sign_in", lambda: sign_ins.append(True))
+    monkeypatch.setattr(ask_dialog, "sign_out", sign_ins.clear)
+    dlg = _claude_dialog(state)
+    assert dlg.sign_in_button.visible is True
+    assert dlg.sign_in_button.content == "Sign in with Anthropic"
+
+    asyncio.run(dlg.sign_in_button.on_click(None))
+    assert dlg.sign_in_button.content == "Sign out of Anthropic"
+    assert dlg.sign_in_button.disabled is False
+    assert dlg.answer.value == ""
+
+    asyncio.run(dlg.sign_in_button.on_click(None))
+    assert dlg.sign_in_button.content == "Sign in with Anthropic"
+
+
+def test_ask_dialog_shows_why_a_sign_in_failed(state, monkeypatch):
+    import asyncio
+
+    from timecapsule.ai.claude import ClaudeError
+    from timecapsule.views import ask_dialog
+
+    def refuse():
+        raise ClaudeError("Signing in did not finish.")
+
+    monkeypatch.setattr(ask_dialog, "signed_in", lambda: False)
+    monkeypatch.setattr(ask_dialog, "sign_in", refuse)
+    dlg = _claude_dialog(state)
+
+    asyncio.run(dlg.sign_in_button.on_click(None))
+
+    assert dlg.answer.value == "Signing in did not finish."
+    assert dlg.sign_in_button.disabled is False
+    assert dlg.sign_in_button.content == "Sign in with Anthropic"
