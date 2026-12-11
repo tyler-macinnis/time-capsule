@@ -6,6 +6,8 @@ import asyncio
 import os
 import shutil
 import sqlite3
+import sys
+import tempfile
 import webbrowser
 from datetime import date
 
@@ -41,6 +43,8 @@ class TimeCapsuleApp:
         self.mobile = bool(page.platform and page.platform.is_mobile())
         # The sign-in "Ask your memories" kept until 3.11.0.
         shutil.rmtree(os.path.join(storage.APP_DIR, "anthropic"), ignore_errors=True)
+        if not self.mobile:
+            updates.remove_old_exe()  # left by a portable update
         set_compact(self.mobile)
 
         page.title = f"{APP_NAME} v{VERSION}"
@@ -286,41 +290,90 @@ class TimeCapsuleApp:
     # -------------------------------------------------------------- updates
 
     async def _startup_update_check(self) -> None:
-        latest = await asyncio.to_thread(updates.fetch_latest_version)
-        if latest and updates.is_newer(latest):
-            self._show_update_dialog(latest)
+        release = await asyncio.to_thread(updates.fetch_latest_release)
+        if release and updates.is_newer(release["tag_name"]):
+            self._show_update_dialog(release)
 
     async def _manual_update_check(self) -> None:
         self._snack("Checking for updates…")
-        latest = await asyncio.to_thread(updates.fetch_latest_version)
-        if latest is None:
+        release = await asyncio.to_thread(updates.fetch_latest_release)
+        if release is None:
             self._snack("Could not reach GitHub to check for updates")
-        elif updates.is_newer(latest):
-            self._show_update_dialog(latest)
+        elif updates.is_newer(release["tag_name"]):
+            self._show_update_dialog(release)
         else:
             self._snack(f"You're up to date (v{VERSION})")
 
-    def _show_update_dialog(self, latest: str) -> None:
+    def _show_update_dialog(self, release: dict) -> None:
+        async def update(_) -> None:
+            self.page.pop_dialog()
+            await self._install_update(release)
+
         dlg = ft.AlertDialog(
             modal=True,
             title=ft.Text("Update available"),
             content=ft.Text(
-                f"Time Capsule {latest.lstrip('v')} is available — "
+                f"Time Capsule {release['tag_name'].lstrip('v')} is available — "
                 f"you have v{VERSION}.\n\n"
-                "Download it from GitHub?"
+                "Update now?"
             ),
             actions=[
                 ft.TextButton("Later", on_click=lambda _: self.page.pop_dialog()),
-                ft.FilledButton(
-                    "Download",
-                    on_click=lambda _: (
-                        self._open_releases_page(),
-                        self.page.pop_dialog(),
-                    ),
-                ),
+                ft.FilledButton("Update", on_click=update),
             ],
         )
         self.page.show_dialog(dlg)
+
+    async def _install_update(self, release: dict) -> None:
+        if self.mobile:
+            # Android installs only with the user's tap: the phone downloads
+            # the APK and its notification opens the installer.
+            asset = updates.find_asset(release, "android")
+            url = asset["browser_download_url"] if asset else updates.RELEASES_PAGE
+            await ft.UrlLauncher().launch_url(url)
+            return
+        kind = updates.install_kind()
+        asset = None
+        if kind != "dev":
+            wanted = "installer" if kind == "installed" else "portable"
+            asset = updates.find_asset(release, wanted)
+        if asset is None:
+            self._open_releases_page()
+            return
+        if kind == "installed":
+            dest = os.path.join(tempfile.gettempdir(), asset["name"])
+        else:  # beside the running exe, so the swap is a rename
+            dest = sys.executable + ".new"
+
+        bar = ft.ProgressBar(value=0, width=320)
+        self.page.show_dialog(
+            ft.AlertDialog(
+                modal=True,
+                title=ft.Text("Downloading update…"),
+                content=bar,
+            )
+        )
+
+        def progress(fraction: float) -> None:
+            bar.value = fraction
+            bar.update()
+
+        try:
+            ok = await updates.download(asset, dest, progress)
+            if ok and kind == "installed":
+                updates.launch_installer(dest)
+            elif ok:
+                updates.swap_portable(dest, sys.executable)
+                updates.launch([sys.executable])
+        except OSError:
+            ok = False
+        self.page.pop_dialog()
+        if ok:
+            self.state.db.close()
+            await self.page.window.close()
+            return
+        self._snack("The update could not be installed; opening the download page")
+        self._open_releases_page()
 
     def _open_releases_page(self) -> None:
         if self.mobile:  # Python has no browser to call on a phone

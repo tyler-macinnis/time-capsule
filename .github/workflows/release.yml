@@ -77,6 +77,8 @@ jobs:
       - name: Build executable
         run: python build_release.py
 
+      # The app finds its update by these asset names (ASSET_NAMES in
+      # src/timecapsule/updates.py): rename one there too, or updates break.
       - name: Create GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
