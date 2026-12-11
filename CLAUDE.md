@@ -16,7 +16,6 @@ python -m pytest tests/test_storage.py -k backup     # one file, filtered by nam
 python -m pytest tests/test_state.py::test_name      # one test
 python build_release.py                              # dist/Time Capsule.exe, plus the installer if Inno Setup 6 is installed
 python build_release.py apk                          # dist/TimeCapsule-<version>.apk; normally left to the pipeline (locally the first run downloads several GB)
-python evals/run_evals.py                            # Ask-your-memories evals; needs Ollama and both models, run by hand
 ```
 
 There is no linter or formatter configured. Tests import `timecapsule`
@@ -46,11 +45,6 @@ Dependencies point one way: `views` → `state` → `storage`.
   through `accent()` and `highlight()` while a view is being built. A color
   change shows up only after `TimeCapsuleApp._on_theme_change()` re-tints the
   chrome and refreshes.
-- **`ai/`** is "Ask your memories": retrieval plus a tool-calling loop behind
-  the `LLMClient` protocol, with an Ollama client (standard library HTTP) and
-  a Claude client (`anthropic`, imported lazily so the app starts without
-  it). Read "How Ask your memories works" in
-  [docs/developer-guide.md](docs/developer-guide.md) before changing it.
 
 Rules that span files:
 
@@ -58,23 +52,19 @@ Rules that span files:
   `ft.run(main)`, `page.show_dialog()` / `page.pop_dialog()` for dialogs and
   snack bars, `page.services` for the file picker.
 - **The same code runs on Android.** `TimeCapsuleApp.mobile` picks the phone
-  shell (bottom bar, no Ask your memories), and views read `theme.compact()`
+  shell (bottom bar), and views read `theme.compact()`
   for sizes that fit a narrow screen. Skip or replace anything a phone lacks
   when `mobile` is set: `page.window`, a subprocess, a path from a save
   dialog. Read "What differs on a phone" in
   [docs/developer-guide.md](docs/developer-guide.md) first.
 - **Blocking work runs off the UI thread** from an `async` handler with
-  `asyncio.to_thread` (update check, backup, model calls). The SQLite
+  `asyncio.to_thread` (update check, backup). The SQLite
   connection belongs to the UI thread, so worker code opens its own
   `Database`, as `create_backup` does. Restore is the exception: it runs
   synchronously on purpose, so no other handler can touch the closed
   database.
-- **Settings are string key/value pairs and are written into backups.**
-  Secrets therefore stay out of the `settings` table; the Anthropic sign-in
-  lives in an `anthropic/` folder beside the database. API keys are not
-  accepted.
-- **The `embeddings` table is derived data**, rebuilt on demand and left out
-  of backups.
+- **Settings are string key/value pairs and are written into backups**, so
+  secrets never go in the `settings` table.
 - **`VERSION` in `src/timecapsule/__init__.py` is the single source of the
   version**; the build script, the installer, and the release workflow all
   read it from there.
@@ -83,10 +73,7 @@ Rules that span files:
 
 - The autouse `temp_storage` fixture in `tests/conftest.py` points every
   storage path at a per-test temp directory, so tests never touch real user
-  data and need no network, Ollama, or Anthropic account.
-- `tests/fakes.py` provides `FakeClient`, an `LLMClient` with deterministic
-  embeddings and scripted chat replies. The Claude client is tested with the
-  SDK stubbed.
+  data and need no network.
 - Views are tested headlessly: `tests/test_views.py` builds the control tree
   without a real `ft.Page` and walks it. Add a case there when a view's
   structure changes.
