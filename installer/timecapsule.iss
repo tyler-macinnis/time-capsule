@@ -29,7 +29,9 @@ UninstallDisplayIcon={app}\{#MyAppExeName}
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
-CloseApplications=yes
+; force: when the app updates itself, its closing processes must not
+; leave a file-in-use prompt that /SUPPRESSMSGBOXES answers with Abort.
+CloseApplications=force
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
@@ -47,5 +49,7 @@ Name: "{userdesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: de
 
 [Run]
 Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#StringChange(MyAppName, '&', '&&')}}"; Flags: nowait postinstall skipifsilent
+; After a silent install (the app updating itself) setup reopens the app.
+Filename: "{app}\{#MyAppExeName}"; Flags: nowait skipifnotsilent
 
 ; User data in {userappdata}\TimeCapsule is intentionally left untouched on uninstall.

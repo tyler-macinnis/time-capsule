@@ -54,6 +54,10 @@ full-size file in `photos\`. This creates a new thumbnail.
   later with **⋮ menu → Check for updates**.
 - The automatic check at startup never blocks the app and stays silent when
   there is no network.
+- **"The update could not be installed; opening the download page"**: the
+  download failed, did not match the checksum GitHub publishes for it, or
+  (portable exe) the app cannot write to its own folder. Nothing was
+  changed; download the new version from the page that opens.
 - To turn off the startup check, close the app, run the following in
   PowerShell (requires Python), then start the app again:
 

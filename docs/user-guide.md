@@ -34,10 +34,13 @@ runs without installing.
 
 ### Updating
 
-At startup, Time Capsule checks GitHub for a newer release and offers to open
-the download page if there is one. To check yourself, use
-**⋮ menu → Check for updates**. Installing a new version over the old one
-keeps all your data.
+At startup, Time Capsule checks GitHub for a newer release and asks whether
+to update. To check yourself, use **⋮ menu → Check for updates**.
+
+Choose **Update** and the app downloads the new version, checks that the
+download is intact, installs it, and reopens. The installed app runs the new
+setup silently; the portable exe replaces itself in place. Your data is kept
+either way. If anything goes wrong, the app opens the download page instead.
 
 ### Uninstalling
 
@@ -157,5 +160,8 @@ search, appearance, and backup. A few things differ:
 - The phone and the computer each keep their own memories and do not sync.
   To copy them across, back up on one and **Restore from backup** on the
   other, which replaces everything there.
-- To update, install the newer `.apk` over the old one. Uninstalling the app
+- To update, choose **Update** when the app offers a new version (or
+  **⋮ menu → Check for updates**). The phone downloads the new `.apk`; tap
+  the finished download and then **Install**. The first time, Android asks
+  you to allow installs from your browser. Uninstalling the app instead
   deletes the memories on the phone, so back up first.
