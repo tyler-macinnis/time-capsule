@@ -21,8 +21,11 @@ jobs:
       - name: Resolve version
         id: version
         shell: pwsh
+        # Read through env so a tag name can never be run as PowerShell code.
+        env:
+          REF_NAME: ${{ github.ref_name }}
         run: |
-          $version = '${{ github.ref_name }}'.TrimStart('v')
+          $version = $env:REF_NAME.TrimStart('v')
           if ($version -notmatch '^\d+\.\d+\.\d+$') {
             Write-Error "Invalid version: '$version' (expected e.g. 2.0.0)"
             exit 1
