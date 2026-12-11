@@ -75,6 +75,19 @@ def test_search_matches_title_notes_category_case_insensitive(state, make_memory
     assert state.filtered_memories() == []
 
 
+def test_toggle_favorite_persists_and_filters(state, make_memory):
+    m = make_memory(title="Star")
+    state.add(m)
+    state.add(make_memory(title="Plain"))
+    state.toggle_favorite(m)
+    assert [x.title for x in state.db.list_memories() if x.favorite] == ["Star"]
+    state.favorites_only = True
+    assert [x.title for x in state.filtered_memories()] == ["Star"]
+    state.toggle_favorite(m)
+    assert state.filtered_memories() == []
+    assert not any(x.favorite for x in state.db.list_memories())
+
+
 def test_all_photos_newest_memory_first(state, make_memory):
     state.add(make_memory(title="Old", day=date(2020, 1, 1), photos=["old1.jpg"]))
     state.add(

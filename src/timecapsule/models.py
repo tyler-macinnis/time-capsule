@@ -16,6 +16,7 @@ class Memory:
     category: str = ""
     photos: list[str] = field(default_factory=list)  # file names under photos/
     created_at: str = ""
+    favorite: bool = False
 
     @staticmethod
     def new(

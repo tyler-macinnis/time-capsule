@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import sqlite3
 from datetime import date
 
 from PIL import Image
@@ -48,6 +49,43 @@ def test_reopen_does_not_reseed_deleted_categories(db, temp_storage):
         db2.close()
 
 
+def test_opening_a_3_12_database_adds_favorite_and_keeps_data(temp_storage):
+    old = sqlite3.connect(storage.DB_FILE)
+    old.executescript(
+        """
+        CREATE TABLE memories (
+            id          TEXT PRIMARY KEY,
+            title       TEXT NOT NULL,
+            day         TEXT NOT NULL,
+            notes       TEXT NOT NULL DEFAULT '',
+            category    TEXT NOT NULL DEFAULT '',
+            created_at  TEXT NOT NULL DEFAULT ''
+        );
+        INSERT INTO memories VALUES ('a', 'Old', '2020-05-01', 'n', 'Us', 'c');
+        PRAGMA user_version = 1;
+        """
+    )
+    old.close()
+    db = Database()
+    try:
+        (m,) = db.list_memories()
+        assert (m.title, m.day, m.notes, m.favorite) == (
+            "Old",
+            date(2020, 5, 1),
+            "n",
+            False,
+        )
+        m.favorite = True
+        db.upsert_memory(m)
+    finally:
+        db.close()
+    db = Database()  # the migration runs once; reopening keeps the column
+    try:
+        assert db.list_memories()[0].favorite is True
+    finally:
+        db.close()
+
+
 # ---------------------------------------------------------------- memories
 
 
@@ -70,6 +108,17 @@ def test_memory_round_trip(db, make_memory):
     assert got.category == "Us"
     assert got.photos == ["p1.jpg", "p2.jpg"]
     assert got.created_at == m.created_at
+    assert got.favorite is False
+
+
+def test_favorite_round_trip(db, make_memory):
+    m = make_memory(title="Starred")
+    m.favorite = True
+    db.upsert_memory(m)
+    assert db.list_memories()[0].favorite is True
+    m.favorite = False
+    db.upsert_memory(m)
+    assert db.list_memories()[0].favorite is False
 
 
 def test_upsert_updates_existing_memory(db, make_memory):
