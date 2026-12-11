@@ -1,10 +1,16 @@
-"""Update check against GitHub Releases (no auto-download, prompt only)."""
+"""Update check against GitHub Releases, and installing the update it finds."""
 
 from __future__ import annotations
 
+import asyncio
+import hashlib
 import json
+import os
 import re
+import subprocess
+import sys
 import urllib.request
+from collections.abc import Callable
 
 from . import VERSION
 
@@ -12,7 +18,15 @@ OWNER_REPO = "tyler-macinnis/time-capsule"
 RELEASES_API = f"https://api.github.com/repos/{OWNER_REPO}/releases/latest"
 RELEASES_PAGE = f"https://github.com/{OWNER_REPO}/releases/latest"
 
+# The names .github/workflows/release.yml uploads; {v} is "3.12.0".
+ASSET_NAMES = {
+    "installer": "TimeCapsule-Setup-{v}.exe",
+    "portable": "Time.Capsule.{v}.portable.exe",
+    "android": "TimeCapsule-{v}.apk",
+}
+
 _VERSION_RE = re.compile(r"^v?(\d+)\.(\d+)\.(\d+)$")
+_CHUNK = 1024 * 1024
 
 
 def parse_version(raw: str) -> tuple[int, int, int] | None:
@@ -31,19 +45,90 @@ def is_newer(latest: str, current: str = VERSION) -> bool:
     return latest_v > current_v
 
 
-def fetch_latest_version(timeout: float = 5.0) -> str | None:
-    """Latest release tag (e.g. 'v3.0.0'), or None if the check fails."""
-    request = urllib.request.Request(
-        RELEASES_API,
-        headers={
-            "Accept": "application/vnd.github+json",
-            "User-Agent": f"time-capsule/{VERSION}",
-        },
+def _request(url: str, accept: str) -> urllib.request.Request:
+    return urllib.request.Request(
+        url, headers={"Accept": accept, "User-Agent": f"time-capsule/{VERSION}"}
     )
+
+
+def fetch_latest_release(timeout: float = 5.0) -> dict | None:
+    """The latest release as GitHub describes it, or None if the check fails."""
+    request = _request(RELEASES_API, "application/vnd.github+json")
     try:
         with urllib.request.urlopen(request, timeout=timeout) as response:
             data = json.load(response)
     except (OSError, ValueError):
         return None
-    tag = data.get("tag_name", "")
-    return tag if parse_version(tag) else None
+    return data if parse_version(data.get("tag_name", "")) else None
+
+
+def find_asset(release: dict, kind: str) -> dict | None:
+    """The release's file for 'installer', 'portable' or 'android'."""
+    name = ASSET_NAMES[kind].format(v=release["tag_name"].lstrip("v"))
+    return next((a for a in release.get("assets", []) if a.get("name") == name), None)
+
+
+def install_kind(
+    executable: str = sys.executable, frozen: bool = getattr(sys, "frozen", False)
+) -> str:
+    """'dev' when run from source, 'installed' by the installer, else 'portable'."""
+    if not frozen:
+        return "dev"
+    folder = os.path.dirname(executable)
+    return "installed" if os.path.exists(os.path.join(folder, "unins000.exe")) else "portable"
+
+
+async def download(
+    asset: dict, dest: str, on_progress: Callable[[float], None]
+) -> bool:
+    """Save the asset to dest. False (and dest deleted) unless its SHA-256
+    matches the digest GitHub publishes. Network errors raise OSError."""
+    request = _request(asset["browser_download_url"], "application/octet-stream")
+    sha = hashlib.sha256()
+    try:
+        with await asyncio.to_thread(urllib.request.urlopen, request, timeout=30) as response:
+            total = int(getattr(response, "headers", {}).get("Content-Length") or 0)
+            done = 0
+            with open(dest, "wb") as out:
+                while chunk := await asyncio.to_thread(response.read, _CHUNK):
+                    out.write(chunk)
+                    sha.update(chunk)
+                    done += len(chunk)
+                    if total:
+                        on_progress(min(done / total, 1.0))
+        ok = asset.get("digest") == f"sha256:{sha.hexdigest()}"
+    except BaseException:  # a cut-off download must not be left to run
+        ok = False
+        raise
+    finally:
+        if not ok and os.path.exists(dest):
+            os.remove(dest)
+    if ok:
+        on_progress(1.0)
+    return ok
+
+
+def swap_portable(new_path: str, exe_path: str) -> None:
+    """Put new_path where the running exe is; Windows lets a running exe be renamed."""
+    old = exe_path + ".old"
+    if os.path.exists(old):
+        os.remove(old)
+    os.rename(exe_path, old)
+    os.rename(new_path, exe_path)
+
+
+def remove_old_exe(exe_path: str = sys.executable) -> None:
+    """Delete the exe a portable update left behind."""
+    try:
+        os.remove(exe_path + ".old")
+    except OSError:
+        pass
+
+
+def launch_installer(path: str) -> None:
+    """Run the setup without questions; it closes this app and reopens it."""
+    subprocess.Popen(
+        [path, "/SILENT", "/SUPPRESSMSGBOXES", "/NORESTART"],
+        creationflags=getattr(subprocess, "DETACHED_PROCESS", 0),
+        close_fds=True,
+    )
