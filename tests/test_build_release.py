@@ -54,7 +54,7 @@ def test_android_build_number_rises_with_every_version():
 def test_android_build_bundles_the_pinned_flet():
     root = Path(__file__).parents[1]
     pins = [
-        re.search(r"flet(?:\[\w+\])?==([\d.]+)", (root / name).read_text())
+        re.search(r"flet(?:\[[\w,]+\])?==([\d.]+)", (root / name).read_text())
         for name in ("requirements.txt", "pyproject.toml")
     ]
     assert pins[0].group(1) == pins[1].group(1)
