@@ -12,7 +12,7 @@ import sys
 import urllib.request
 from collections.abc import Callable
 
-from . import VERSION
+from . import VERSION, storage
 
 OWNER_REPO = "tyler-macinnis/time-capsule"
 RELEASES_API = f"https://api.github.com/repos/{OWNER_REPO}/releases/latest"
@@ -44,6 +44,35 @@ def is_newer(latest: str, current: str = VERSION) -> bool:
     if latest_v is None or current_v is None:
         return False
     return latest_v > current_v
+
+
+def changelog_section(text: str, version: str) -> str | None:
+    """The body of the `## [version]` entry, found the way release.yml finds it."""
+    pattern = rf"(?ms)^## \[{re.escape(version)}\][^\n]*\n(.*?)(?=^## \[|\Z)"
+    match = re.search(pattern, text)
+    return (match.group(1).strip() or None) if match else None
+
+
+def whats_new(
+    last_run: str | None, current: str = VERSION, has_memories: bool = False
+) -> str | None:
+    """The notes to show once after an update to current: None on a fresh
+    install, the same version, or when the changelog has no entry for it."""
+    # 3.12.0 and earlier never recorded last_run_version: memories mean an update.
+    last_run = last_run or ("3.12.0" if has_memories else None)
+    if not last_run or not is_newer(current, last_run):
+        return None
+    # The builds put CHANGELOG.md in res/; run from source it is at the root.
+    for path in (
+        storage.res_path("CHANGELOG.md"),
+        os.path.join(os.path.dirname(storage.RES_DIR), "CHANGELOG.md"),
+    ):
+        try:
+            with open(path, encoding="utf-8") as fh:
+                return changelog_section(fh.read(), current)
+        except OSError:
+            continue
+    return None
 
 
 def _request(url: str, accept: str) -> urllib.request.Request:

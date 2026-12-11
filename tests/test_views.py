@@ -120,13 +120,51 @@ def test_timeline_card_click_and_buttons_wired(populated_state):
     opened, deleted = [], []
     tl = build_timeline(populated_state, opened.append, deleted.append)
     buttons = [c for c in walk(tl) if isinstance(c, ft.IconButton)]
-    # one edit + one delete button per memory
-    assert len(buttons) == 2 * len(populated_state.memories)
-    edit, delete = buttons[0], buttons[1]
+    # one star + one edit + one delete button per memory
+    assert len(buttons) == 3 * len(populated_state.memories)
+    edit, delete = buttons[1], buttons[2]
     edit.on_click(None)
     delete.on_click(None)
     assert opened == [populated_state.filtered_memories()[0]]
     assert deleted == [populated_state.filtered_memories()[0]]
+
+
+def test_star_button_and_starred_only_filter(populated_state):
+    refreshed = []
+
+    def build(**kw):
+        return build_timeline(populated_state, _noop, _noop, **kw)
+
+    def of_type(tl, kind):
+        return [c for c in walk(tl) if isinstance(c, kind)]
+
+    tl = build(on_change=lambda: refreshed.append(1))
+    assert not of_type(tl, ft.Chip)  # no filter until something is starred
+    star = of_type(tl, ft.IconButton)[0]
+    assert star.icon == ft.Icons.STAR_BORDER
+    star.on_click(None)
+    assert populated_state.filtered_memories()[0].favorite
+    assert refreshed == [1]
+
+    tl = build(on_change=lambda: refreshed.append(1))
+    assert of_type(tl, ft.IconButton)[0].icon == ft.Icons.STAR
+    (chip,) = of_type(tl, ft.Chip)
+    assert not chip.selected
+    chip.on_select(None)
+    assert populated_state.favorites_only
+    assert refreshed == [1, 1]
+
+    tl = build()
+    assert of_type(tl, ft.Chip)[0].selected
+    assert "Hike" in texts(tl) and "Dinner" not in texts(tl)
+    populated_state.search = "dinner"  # combines with search
+    assert any("No memories match" in t for t in texts(build()))
+
+    populated_state.search = ""
+    populated_state.toggle_favorite(populated_state.filtered_memories()[0])
+    tl = build()
+    assert any("No starred memories" in t for t in texts(tl))
+    assert of_type(tl, ft.Chip)  # still there to switch the filter off
 
 
 def test_memory_card_shows_photo_strip_and_overflow(state, make_memory, sample_png):
@@ -180,6 +218,68 @@ def test_gallery_skips_photos_without_thumbnails(state, make_memory, sample_png)
     state.add(make_memory(title="Mixed", photos=[name, "missing.jpg"]))
     g = build_gallery(None, state, _noop)
     assert len(g.controls) == 1
+
+
+# ------------------------------------------------------------- photo viewer
+
+
+def _viewer_page():
+    page = _stub_page()
+    shown = []
+    page.show_dialog = shown.append
+    page.width, page.height, page.on_keyboard_event = 800, 600, "previous handler"
+    return page, shown
+
+
+def test_gallery_tile_opens_full_size_viewer(state, make_memory, sample_png):
+    names = [storage.import_photo(sample_png) for _ in range(2)]
+    state.add(make_memory(title="Album", day=date(2026, 3, 10), photos=names))
+    page, shown = _viewer_page()
+    build_gallery(page, state, _noop).controls[1].on_click(None)
+
+    dialog = shown[0]
+    images = [c for c in walk(dialog) if isinstance(c, ft.Image)]
+    assert [i.src for i in images] == [storage.photo_path(names[1])]  # not the thumb
+    assert "Album" in texts(dialog)
+    assert any(t.startswith("March 10, 2026") and "2 of 2" in t for t in texts(dialog))
+    tips = {c.tooltip for c in walk(dialog) if isinstance(c, ft.IconButton)}
+    assert {"Previous photo", "Next photo", "Close", "Open memory"} <= tips
+    assert page.on_keyboard_event != "previous handler"
+
+
+def test_photo_viewer_wraps_around_and_restores_keys(state, make_memory, sample_png):
+    from types import SimpleNamespace
+
+    from timecapsule.views.photo_viewer import PhotoViewer
+
+    m = make_memory(photos=[storage.import_photo(sample_png), "missing.jpg", "x.jpg"])
+    page, _ = _viewer_page()
+    viewer = PhotoViewer(page, [(n, m) for n in m.photos], 0, _noop)
+    viewer.open()
+
+    viewer._step(-1)
+    assert viewer.index == 2  # first wraps to last
+    page.on_keyboard_event(SimpleNamespace(key="Arrow Right"))
+    assert viewer.index == 0  # last wraps to first
+    viewer._swiped(SimpleNamespace(primary_velocity=-500.0))  # flick left: next
+    assert viewer.index == 1
+    assert "Photo not found" in texts(viewer.frame)  # missing file: placeholder
+    viewer._dismissed(None)
+    assert page.on_keyboard_event == "previous handler"
+
+
+def test_memory_card_thumb_opens_viewer_on_that_photo(state, make_memory, sample_png):
+    from types import SimpleNamespace
+
+    names = [storage.import_photo(sample_png) for _ in range(3)]
+    m = make_memory(title="Trip", photos=names)
+    state.add(m)
+    page, shown = _viewer_page()
+    card = memory_card(m, state, _noop, _noop)
+    thumbs = [c for c in walk(card) if isinstance(c, ft.Container) and c.ink]
+    thumbs[-1].on_click(SimpleNamespace(control=SimpleNamespace(page=page)))
+    images = [c for c in walk(shown[0]) if isinstance(c, ft.Image)]
+    assert [i.src for i in images] == [storage.photo_path(names[2])]
 
 
 # -------------------------------------------------------------------- stats
@@ -407,3 +507,20 @@ def test_compact_stats_rows_fit_a_phone(populated_state, compact, make_memory):
     for row in (c for c in walk(s) if isinstance(c, ft.Row)):
         fixed = [c.width for c in row.controls if getattr(c, "width", None)]
         assert sum(fixed) + row.spacing * (len(row.controls) - 1) <= card_width
+
+
+def test_whats_new_dialog_shows_the_notes_and_scrolls():
+    from timecapsule.views.whats_new import WhatsNewDialog
+
+    shown = []
+    page = _stub_page()
+    page.show_dialog = shown.append
+    WhatsNewDialog(page, "3.13.0", "- **New.**").open()
+
+    dlg = shown[0]
+    assert dlg.title.value == "What's new in Time Capsule 3.13.0"
+    assert dlg.scrollable
+    assert [c.value for c in walk(dlg.content) if isinstance(c, ft.Markdown)] == [
+        "- **New.**"
+    ]
+    assert [b.content for b in dlg.actions] == ["Got it"]

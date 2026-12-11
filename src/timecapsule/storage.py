@@ -70,7 +70,8 @@ CREATE TABLE IF NOT EXISTS memories (
     day         TEXT NOT NULL,
     notes       TEXT NOT NULL DEFAULT '',
     category    TEXT NOT NULL DEFAULT '',
-    created_at  TEXT NOT NULL DEFAULT ''
+    created_at  TEXT NOT NULL DEFAULT '',
+    favorite    INTEGER NOT NULL DEFAULT 0
 );
 
 CREATE TABLE IF NOT EXISTS photos (
@@ -112,6 +113,11 @@ class Database:
     def _init_schema(self) -> None:
         with self._conn:
             self._conn.executescript(_SCHEMA)
+            columns = self._conn.execute("PRAGMA table_info(memories)").fetchall()
+            if "favorite" not in {c["name"] for c in columns}:  # before 3.13.0
+                self._conn.execute(
+                    "ALTER TABLE memories ADD COLUMN favorite INTEGER NOT NULL DEFAULT 0"
+                )
             version = self._conn.execute("PRAGMA user_version").fetchone()[0]
             if version == 0:
                 has_categories = self._conn.execute(
@@ -131,7 +137,8 @@ class Database:
 
     def list_memories(self) -> list[Memory]:
         rows = self._conn.execute(
-            "SELECT id, title, day, notes, category, created_at FROM memories"
+            "SELECT id, title, day, notes, category, created_at, favorite"
+            " FROM memories"
         ).fetchall()
         photo_rows = self._conn.execute(
             "SELECT name, memory_id FROM photos ORDER BY memory_id, position"
@@ -148,6 +155,7 @@ class Database:
                 category=r["category"],
                 photos=photos.get(r["id"], []),
                 created_at=r["created_at"],
+                favorite=bool(r["favorite"]),
             )
             for r in rows
         ]
@@ -156,13 +164,15 @@ class Database:
         with self._conn:
             self._conn.execute(
                 """
-                INSERT INTO memories (id, title, day, notes, category, created_at)
-                VALUES (?, ?, ?, ?, ?, ?)
+                INSERT INTO memories
+                    (id, title, day, notes, category, created_at, favorite)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(id) DO UPDATE SET
                     title = excluded.title,
                     day = excluded.day,
                     notes = excluded.notes,
-                    category = excluded.category
+                    category = excluded.category,
+                    favorite = excluded.favorite
                 """,
                 (
                     memory.id,
@@ -171,6 +181,7 @@ class Database:
                     memory.notes,
                     memory.category,
                     memory.created_at,
+                    memory.favorite,
                 ),
             )
             self._conn.execute("DELETE FROM photos WHERE memory_id = ?", (memory.id,))
@@ -190,8 +201,9 @@ class Database:
             for table in ("memories", "categories", "settings"):
                 self._conn.execute(f"DELETE FROM {table}")
             self._conn.executemany(
-                "INSERT INTO memories (id, title, day, notes, category, created_at)"
-                " VALUES (?, ?, ?, ?, ?, ?)",
+                "INSERT INTO memories"
+                " (id, title, day, notes, category, created_at, favorite)"
+                " VALUES (?, ?, ?, ?, ?, ?, ?)",
                 [
                     (
                         m.id,
@@ -200,6 +212,7 @@ class Database:
                         m.notes,
                         m.category,
                         m.created_at,
+                        m.favorite,
                     )
                     for m in memories
                 ],
