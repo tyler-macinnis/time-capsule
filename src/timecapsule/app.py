@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import os
+import shutil
 import sqlite3
 import webbrowser
 from datetime import date
@@ -22,7 +23,6 @@ from .theme import (
     set_highlight,
     theme_mode,
 )
-from .views.ask_dialog import AskDialog
 from .views.gallery import build_gallery
 from .views.memory_dialog import CategoryManager, MemoryDialog, confirm_delete
 from .views.on_this_day import build_banner, maybe_show_dialog
@@ -37,9 +37,10 @@ class TimeCapsuleApp:
         self.state = AppState()
         self.tab_index = 0
 
-        # A phone gets a bottom bar and narrower views. It has no Ask your
-        # memories: neither Ollama nor Anthropic's sign-in tool runs there.
+        # A phone gets a bottom bar and narrower views.
         self.mobile = bool(page.platform and page.platform.is_mobile())
+        # The sign-in "Ask your memories" kept until 3.11.0.
+        shutil.rmtree(os.path.join(storage.APP_DIR, "anthropic"), ignore_errors=True)
         set_compact(self.mobile)
 
         page.title = f"{APP_NAME} v{VERSION}"
@@ -129,17 +130,6 @@ class TimeCapsuleApp:
                 on_click=lambda _: self._about(),
             ),
         ]
-        if not self.mobile:
-            menu[:0] = [
-                ft.PopupMenuItem(
-                    content="Ask your memories",
-                    icon=ft.Icons.AUTO_AWESOME,
-                    on_click=lambda _: AskDialog(
-                        self.page, self.state, self._open_memory
-                    ).open(),
-                ),
-                ft.PopupMenuItem(),
-            ]
 
         page.appbar = ft.AppBar(
             leading=ft.Icon(ft.Icons.HOURGLASS_TOP, color=accent()),
@@ -417,8 +407,8 @@ class TimeCapsuleApp:
             message = "That file is not a Time Capsule backup; nothing was changed"
         except OSError:
             message = (
-                "Could not restore. Close any other Time Capsule window, let a "
-                "question in Ask your memories finish, then try again"
+                "Could not restore. Close any other Time Capsule window, "
+                "then try again"
             )
         self.state = AppState()
         self.state.search = self.search_field.value or ""
