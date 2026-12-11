@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added in 3.13.0
+
+- **Star your favorite memories.** Tap the star on a memory in the timeline
+  to mark it, then turn on **Starred only** at the top of the timeline to see
+  just those. The filter works together with search, and your stars are kept
+  in backups.
+- **Photos open full screen.** Click a photo in the Gallery or on a memory
+  card to see it full size, fit to the window. Step through the rest with the
+  arrow buttons, the Left and Right keys, or a swipe on Android; Escape or the
+  close button takes you back.
+- **See what changed after an update.** The first time the app opens on a
+  new version, it shows that version's release notes once, so you know the
+  update landed and what it brought.
+
 ## [3.12.0] - 2026-12-11
 
 ### Added in 3.12.0
