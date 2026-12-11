@@ -46,3 +46,114 @@ def test_is_newer_defaults_to_app_version():
     from timecapsule import VERSION
 
     assert is_newer(f"v{VERSION}") is False
+
+
+# ------------------------------------------------------------- self-update
+
+import asyncio
+import hashlib
+import io
+import os
+
+from timecapsule import updates
+
+RELEASE = {
+    "tag_name": "v3.12.0",
+    "assets": [
+        {"name": "TimeCapsule-Setup-3.12.0.exe"},
+        {"name": "Time.Capsule.3.12.0.portable.exe"},
+        {"name": "TimeCapsule-3.12.0.apk"},
+    ],
+}
+
+
+@pytest.mark.parametrize(
+    ("kind", "name"),
+    [
+        ("installer", "TimeCapsule-Setup-3.12.0.exe"),
+        ("portable", "Time.Capsule.3.12.0.portable.exe"),
+        ("android", "TimeCapsule-3.12.0.apk"),
+    ],
+)
+def test_find_asset(kind, name):
+    assert updates.find_asset(RELEASE, kind)["name"] == name
+
+
+def test_find_asset_missing():
+    release = {"tag_name": "v3.12.0", "assets": [{"name": "TimeCapsule-Setup-3.12.0.exe"}]}
+    assert updates.find_asset(release, "android") is None
+
+
+def test_install_kind(tmp_path):
+    exe = str(tmp_path / "Time Capsule.exe")
+    assert updates.install_kind(exe, frozen=False) == "dev"
+    assert updates.install_kind(exe, frozen=True) == "portable"
+    (tmp_path / "unins000.exe").write_bytes(b"")
+    assert updates.install_kind(exe, frozen=True) == "installed"
+
+
+def _serve(monkeypatch, payload: bytes):
+    monkeypatch.setattr(
+        updates.urllib.request, "urlopen", lambda *a, **k: io.BytesIO(payload)
+    )
+
+
+def _asset(digest: str | None) -> dict:
+    return {"browser_download_url": "https://example.invalid/x", "digest": digest}
+
+
+def test_download_good_digest(monkeypatch, tmp_path):
+    payload = os.urandom(3 * 1024 * 1024 + 7)
+    _serve(monkeypatch, payload)
+    dest = tmp_path / "setup.exe"
+    seen = []
+    digest = "sha256:" + hashlib.sha256(payload).hexdigest()
+    ok = asyncio.run(updates.download(_asset(digest), str(dest), seen.append))
+    assert ok is True
+    assert dest.read_bytes() == payload
+    assert seen[-1] == 1.0
+
+
+@pytest.mark.parametrize("digest", ["sha256:" + "0" * 64, None])
+def test_download_bad_digest_deletes(monkeypatch, tmp_path, digest):
+    _serve(monkeypatch, b"truncated")
+    dest = tmp_path / "setup.exe"
+    assert asyncio.run(updates.download(_asset(digest), str(dest), lambda f: None)) is False
+    assert not dest.exists()
+
+
+def test_swap_portable_replaces_old(tmp_path):
+    exe = tmp_path / "Time Capsule.exe"
+    exe.write_bytes(b"current")
+    (tmp_path / "Time Capsule.exe.old").write_bytes(b"older")
+    new = tmp_path / "Time Capsule.exe.new"
+    new.write_bytes(b"newest")
+    updates.swap_portable(str(new), str(exe))
+    assert exe.read_bytes() == b"newest"
+    assert (tmp_path / "Time Capsule.exe.old").read_bytes() == b"current"
+    assert not new.exists()
+
+
+def test_remove_old_exe(tmp_path):
+    exe = tmp_path / "Time Capsule.exe"
+    old = tmp_path / "Time Capsule.exe.old"
+    old.write_bytes(b"older")
+    updates.remove_old_exe(str(exe))
+    assert not old.exists()
+    updates.remove_old_exe(str(exe))  # nothing left: no error
+
+
+def test_download_error_midway_deletes(monkeypatch, tmp_path):
+    class Dropped(io.BytesIO):
+        def read(self, size=-1):
+            if self.tell():
+                raise OSError("connection reset")
+            return super().read(size)
+
+    monkeypatch.setattr(
+        updates.urllib.request, "urlopen", lambda *a, **k: Dropped(os.urandom(2 * 1024 * 1024))
+    )
+    dest = tmp_path / "setup.exe"
+    with pytest.raises(OSError):
+        asyncio.run(updates.download(_asset("sha256:x"), str(dest), lambda f: None))
+    assert not dest.exists()
