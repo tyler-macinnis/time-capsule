@@ -50,6 +50,7 @@ every launch, and a stats dashboard.
 | 💾 | **Backup** | One-file backup and restore of everything: a zip with your photos and a readable `backup.json` |
 | 🗄️ | **SQLite storage** | All data in a per-user database under `%APPDATA%\TimeCapsule` |
 | 🚀 | **Installer & updates** | Per-user Inno Setup installer (no admin) and a built-in update check against GitHub releases |
+| 📱 | **Android** | The same journal built as an `.apk` for your phone: everything except Ask your memories |
 
 ## Installing
 

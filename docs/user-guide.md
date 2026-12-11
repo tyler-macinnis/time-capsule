@@ -17,6 +17,7 @@ Most actions live in the **⋮ menu** in the title bar. For problems, see the
 - [Appearance](#appearance)
 - [Backup and restore](#backup-and-restore)
 - [Where your data lives](#where-your-data-lives)
+- [On an Android phone](#on-an-android-phone)
 
 ## Installing and updating
 
@@ -258,3 +259,25 @@ Everything is stored for your Windows user under:
 If the app will not start, you can back up by copying this whole folder. See
 the [troubleshooting guide](troubleshooting.md) for how to restore it, and for
 upgrading from versions before 3.0.0.
+
+## On an Android phone
+
+Each release also has a `TimeCapsule-<version>.apk` for Android. Download it
+on the phone from the
+[latest release](https://github.com/tyler-macinnis/time-capsule/releases/latest),
+open it, and allow the install when Android asks.
+
+The phone app has the same timeline, gallery, stats, On this day, categories,
+search, appearance, and backup. A few things differ:
+
+- The three tabs are at the bottom, and the search box is under the title
+  bar.
+- **Ask your memories is not available.** It needs Ollama or Anthropic's
+  sign-in tool, and neither runs on a phone.
+- **Back up everything** opens Android's share sheet. Send the `.zip` to a
+  cloud drive, a file manager, or your computer.
+- The phone and the computer each keep their own memories and do not sync.
+  To copy them across, back up on one and **Restore from backup** on the
+  other, which replaces everything there.
+- To update, install the newer `.apk` over the old one. Uninstalling the app
+  deletes the memories on the phone, so back up first.

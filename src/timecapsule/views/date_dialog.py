@@ -8,7 +8,12 @@ from datetime import date
 
 import flet as ft
 
+from ..theme import compact
+
 CELL_W, CELL_H, GAP = 64, 48, 4
+# shortcut: seven of these fit a 360px-wide phone, the narrowest common size;
+# size the cells from the page width if a narrower one matters.
+COMPACT_CELL_W = 36
 _CAL = calendar.Calendar(firstweekday=calendar.SUNDAY)
 _DAY_STYLE = ft.ButtonStyle(
     shape=ft.RoundedRectangleBorder(radius=8),
@@ -27,6 +32,7 @@ class DateDialog:
         self.day = day
         self.on_done = on_done
         self.year, self.month = day.year, day.month
+        self.cell_w = COMPACT_CELL_W if compact() else CELL_W
 
         self.month_dd = ft.Dropdown(
             value=str(self.month),
@@ -50,30 +56,35 @@ class DateDialog:
         self.grid = ft.Column(spacing=GAP, tight=True)
         self._rebuild()
 
-        header = ft.Row(
-            [
-                ft.IconButton(
-                    icon=ft.Icons.CHEVRON_LEFT,
-                    tooltip="Previous month",
-                    on_click=lambda _: self._step(-1),
-                ),
-                self.month_dd,
-                self.year_field,
-                ft.IconButton(
-                    icon=ft.Icons.CHEVRON_RIGHT,
-                    tooltip="Next month",
-                    on_click=lambda _: self._step(1),
-                ),
-                ft.Container(expand=True),
-                ft.TextButton("Today", on_click=self._today),
-            ],
-            spacing=GAP,
+        prev = ft.IconButton(
+            icon=ft.Icons.CHEVRON_LEFT,
+            tooltip="Previous month",
+            on_click=lambda _: self._step(-1),
         )
+        nxt = ft.IconButton(
+            icon=ft.Icons.CHEVRON_RIGHT,
+            tooltip="Next month",
+            on_click=lambda _: self._step(1),
+        )
+        rest = [ft.Container(expand=True), ft.TextButton("Today", on_click=self._today)]
+        if compact():  # one row does not fit a phone
+            header = ft.Column(
+                [
+                    ft.Row([prev, self.month_dd, nxt], spacing=GAP),
+                    ft.Row([self.year_field, *rest], spacing=GAP),
+                ],
+                tight=True,
+                spacing=GAP,
+            )
+        else:
+            header = ft.Row(
+                [prev, self.month_dd, self.year_field, nxt, *rest], spacing=GAP
+            )
         weekdays = ft.Row(
             [
                 ft.Text(
                     calendar.day_abbr[i],
-                    width=CELL_W,
+                    width=self.cell_w,
                     text_align=ft.TextAlign.CENTER,
                     weight=ft.FontWeight.BOLD,
                 )
@@ -83,7 +94,7 @@ class DateDialog:
         )
         self.dialog = ft.AlertDialog(
             content=ft.Container(
-                width=7 * CELL_W + 6 * GAP,
+                width=7 * self.cell_w + 6 * GAP,
                 content=ft.Column([header, weekdays, self.grid], tight=True, spacing=8),
             ),
             actions=[ft.TextButton("Cancel", on_click=lambda _: page.pop_dialog())],
@@ -102,7 +113,7 @@ class DateDialog:
 
     def _cell(self, d: int, today: date) -> ft.Control:
         if not d:
-            return ft.Container(width=CELL_W, height=CELL_H)
+            return ft.Container(width=self.cell_w, height=CELL_H)
         day = date(self.year, self.month, d)
         kind = (
             ft.FilledButton
@@ -113,7 +124,7 @@ class DateDialog:
         )
         return kind(
             content=str(d),
-            width=CELL_W,
+            width=self.cell_w,
             height=CELL_H,
             style=_DAY_STYLE,
             on_click=lambda _: self._pick(day),

@@ -48,6 +48,97 @@ SHA-256 equals `ANT_SHA256`. To move to a newer `ant`, change the version and
 copy the `windows_amd64` line from that release's `checksums.txt`. The
 portable executable does not contain `ant`.
 
+## Building the Android app
+
+The pipeline builds the APK on a Linux runner, so nothing needs installing
+on your computer:
+
+- **CI** builds it for every push and pull request to `main`. Download the
+  run's **Time-Capsule-android** artifact to try a change on a phone before
+  it is released.
+- **Release** attaches `TimeCapsule-<version>.apk` to the GitHub release,
+  after the Windows files. If the Android job fails, the Windows release is
+  already published: fix the cause and re-run that job.
+- **Android** builds any branch by hand: **Actions → Android → Run
+  workflow**.
+
+All three run [android.yml](../.github/workflows/android.yml), which calls
+`python build_release.py apk`. That runs `flet build apk` with the settings
+under `[tool.flet]` in [pyproject.toml](../pyproject.toml): the app id, and
+the two packages bundled into the APK.
+
+`flet build` packages only `src/`, so the script first copies `res/time.png`
+into `src/assets/` (ignored by git). The copy named `icon.png` becomes the
+launcher icon. The version comes from `VERSION`, and
+`android_build_number()` turns it into the rising number Android compares
+when it installs an update.
+
+The same command builds `dist/TimeCapsule-<version>.apk` on your own
+computer. The first run downloads Flutter, a JDK, and the Android SDK
+(several GB) into your user folder, and asks before it installs the SDK.
+
+### Signing
+
+Android installs an update only over an app signed with the same key. The
+pipeline signs with a key kept in two repository secrets. Without them an APK
+is signed with a debug key made on the runner: fine to try on a phone, but no
+later build installs over it, and uninstalling first deletes the memories on
+the phone. The release job refuses to run without the secrets.
+
+Create the key once. Git ignores `*.p12` and `*.pem`, so the files can sit
+in the repository's root folder; never put them under `src/` or `res/`,
+which are packaged into the apps. The `openssl` that comes with Git is
+enough:
+
+```powershell
+openssl req -x509 -newkey rsa:4096 -sha256 -days 10000 -noenc -subj "/CN=Time Capsule" -keyout key.pem -out cert.pem
+```
+
+```powershell
+openssl pkcs12 -export -inkey key.pem -in cert.pem -name timecapsule -keypbe AES-256-CBC -certpbe AES-256-CBC -macalg sha256 -iter 600000 -out timecapsule.p12
+```
+
+The second command asks for a password; `-iter` sets how much work each
+guess at it costs someone who gets hold of the file. Store the key and that
+password as secrets (the second command below asks you to paste the
+password), then delete the two `.pem` files:
+
+```powershell
+[Convert]::ToBase64String([IO.File]::ReadAllBytes("$PWD\timecapsule.p12")) | gh secret set ANDROID_KEYSTORE_BASE64 -R tyler-macinnis/time-capsule
+```
+
+```powershell
+gh secret set ANDROID_KEYSTORE_PASSWORD -R tyler-macinnis/time-capsule
+```
+
+```powershell
+Remove-Item key.pem, cert.pem
+```
+
+Keep `timecapsule.p12` and its password somewhere safe, such as a password
+manager. If they are lost, no new version can be installed over the app
+already on a phone.
+
+To sign a build made on your own computer, set
+`FLET_ANDROID_SIGNING_KEY_STORE` to the path of `timecapsule.p12`,
+`FLET_ANDROID_SIGNING_KEY_STORE_PASSWORD` to its password, and
+`FLET_ANDROID_SIGNING_KEY_ALIAS` to `timecapsule`.
+
+### What differs on a phone
+
+The same code runs on both. `TimeCapsuleApp.mobile` (from `page.platform`)
+chooses the phone shell, and views read `theme.compact()` for sizes that fit
+a narrow screen.
+
+- **Navigation** is a bottom bar, and the search box sits under the app bar.
+- **Ask your memories is left out.** Ollama does not run on a phone, and
+  "Sign in with Anthropic" needs the `ant` CLI, which has no Android build.
+  The `anthropic` package is not bundled.
+- **Backup** cannot ask Android for a path to write to. It writes the zip in
+  the app's folder, hands it to the share sheet, and deletes it.
+- **Data** lives in the app's private folder, which Flet names in
+  `FLET_APP_STORAGE_DATA`. Android deletes it when the app is uninstalled.
+
 ## Branches
 
 - `main` holds released code.
@@ -94,6 +185,11 @@ The workflow then:
   `Time.Capsule.<version>.portable.exe`, but that is only a display label:
   the file itself is named `Time.Capsule.exe`, so that is what downloads and
   what appears in its download URL.
+
+A second job then builds the Android app and attaches
+`TimeCapsule-<version>.apk` to the same release. It needs the signing
+secrets from [Signing](#signing) and stops with a message if they are
+missing; the Windows release is already published by then.
 
 If a check fails, fix the version or changelog, push, and run the workflow
 again (or delete and re-push the tag).
