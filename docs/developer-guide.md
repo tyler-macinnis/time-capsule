@@ -27,7 +27,7 @@ python -m pytest
 
 The tests need no network, Ollama, or Anthropic account. CI runs them on every push to `main`
 and every pull request into it. The evals for Ask your memories need Ollama
-and are run by hand (see [Evaluation](#evaluation)).
+or an Anthropic sign-in and are run by hand (see [Evaluation](#evaluation)).
 
 ## Building
 
@@ -270,15 +270,16 @@ The dialog picks the client from the `ai_provider` setting (`ollama` or
 
 The Claude path has unit tests with the SDK and `ant` stubbed; one test
 hands a profile in the documented shape to the real SDK. A real browser
-sign-in is not covered by any test. The path has not been run through the
-evals below; `evals/run_evals.py` only drives Ollama.
+sign-in is not covered by any test. `chat()` keeps running totals of the
+input and output tokens Anthropic reports, which the evals turn into tokens
+and cost per question.
 
 ### Evaluation
 
 [evals/run_evals.py](../evals/run_evals.py) loads 30 synthetic memories into a
-temporary database and asks 21 questions against the real local models:
-specific, date-range, and vague questions, plus four whose correct answer is
-"I don't know". Results from the latest run (full table in
+temporary database and asks 21 questions against a real model: specific,
+date-range, and vague questions, plus four whose correct answer is "I don't
+know". Results from the first Ollama run (full table in
 [evals/results.md](../evals/results.md)):
 
 | Metric | Result |
@@ -297,11 +298,78 @@ above are from the run after that change.
 
 The unit tests (`python -m pytest`) use a fake model client with
 deterministic embeddings and scripted replies, so they need no network and
-run in CI. The evals need Ollama and both models, so they are run by hand:
+run in CI. The evals need a real model, so they are run by hand. Each run
+writes `evals/results-<provider>-<model>.md` (a `:` in the model name
+becomes `-`):
 
 ```powershell
 python evals/run_evals.py
+python evals/run_evals.py --provider claude --input-price <USD> --output-price <USD>
+python evals/run_evals.py --provider claude --model claude-haiku-5-5 --input-price <USD> --output-price <USD>
+python evals/run_evals.py --compare
 ```
+
+- **Ollama** (the default) needs Ollama running with both models. `--model`
+  picks another chat model; the embedding model stays `nomic-embed-text`.
+- **Claude** uses the app's own Anthropic sign-in, made from the model
+  settings in Ask your memories; without one the script stops and says so.
+  API keys are not accepted. Every question is billed to that account. It
+  calls `ask()` with `embed_model=None`, exactly as the app does, so the
+  keyword search is what gets measured. `--model` defaults to
+  `claude-opus-5-5`.
+- **Prices** are per million tokens, from Anthropic's current price list for
+  the model, and must be given together. Nothing is hardcoded: without them
+  the report gives tokens per question and says cost was not computed.
+- **`--compare`** reads every `results-*.md` and writes
+  [evals/comparison.md](../evals/comparison.md): one column per run with
+  answerable questions answered with a correct citation, unanswerable ones
+  correctly declined, citation precision, recall@5 and the index it was
+  measured on, average latency, tool rounds, retries, and tokens and cost
+  per question, followed by every run's misses. Each results file carries
+  its run's data in an HTML comment at the end, which is what `--compare`
+  reads.
+
+Recall@5 is measured on the index each provider actually searches with:
+`MemoryIndex` (embeddings) for Ollama and `KeywordIndex` for Claude. The two
+recall figures compare the search methods, not the chat models. The system
+prompt and tool descriptions are the app's own, tuned once against Ollama
+(above) and not against Claude.
+
+#### Ollama and Claude compared
+
+From [evals/comparison.md](../evals/comparison.md), all three run on
+2026-12-11 with the system prompt and tool descriptions unchanged. Cost uses
+Anthropic's list prices on that date (Opus 5.5: $4 input, $20 output; Haiku
+5.5: $0.10 input, $0.50 output, per million tokens):
+
+| Metric | Ollama `qwen2.5:7b` | Claude `claude-opus-5-5` | Claude `claude-haiku-5-5` |
+| --- | --- | --- | --- |
+| Answerable questions answered with a correct citation | 100% (17 of 17) | 94% (16 of 17) | 94% (16 of 17) |
+| Unanswerable questions correctly declined | 100% (4 of 4) | 75% (3 of 4) | 75% (3 of 4) |
+| Citation precision | 96% | 88% | 92% |
+| Retrieval recall@5 | 91% (`MemoryIndex`) | 71% (`KeywordIndex`) | 71% (`KeywordIndex`) |
+| Average latency per question | 7.7 s | 3.6 s | 2.6 s |
+| Average tool rounds per question | 1.6 | 1.8 | 1.6 |
+| Answers that needed the retry | 7 of 21 | 0 of 21 | 0 of 21 |
+| Average tokens per question (in / out) | not recorded | 3,840 / 288 | 3,745 / 315 |
+| Average cost per question | none (local) | $0.0211 ($0.44 for all 21) | $0.0005 ($0.01 for all 21) |
+
+The misses, as scored:
+
+- **"When did we get a cat?" (both Claude models).** Both answered that
+  there is no memory of a cat, but cited the memory about adopting the dog
+  as the closest match. An unanswerable question counts as declined only
+  when nothing is cited, so both are misses.
+- **"When did we have a rough time with the dog?" (Opus).** The memory
+  says "Biscuit had knee surgery" and never "dog", so keyword search did
+  not find it and Opus said it couldn't find the answer. Embedding search
+  finds it, which is the recall gap in the table.
+- **"What happened last October?" (Haiku).** With today pinned to
+  December 2026, Haiku listed October 2025 instead of October 2026.
+
+Ollama scored higher here, but its prompt was tuned once against this same
+set and Claude's was not, so the comparison favors it. One run each; the
+numbers move a little between runs.
 
 ### Limitations
 
