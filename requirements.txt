@@ -1,4 +1,5 @@
-flet[all]==0.85.3
+# Not flet[all]: its flet-web is a web server the exe would bundle unused.
+flet[cli,desktop]==0.85.3
 pillow>=12.2
 pyinstaller>=6.20,<7
 pytest>=8.4,<9
