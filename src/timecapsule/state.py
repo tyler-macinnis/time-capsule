@@ -14,11 +14,14 @@ class AppState:
         self.categories = self.db.categories()
         self.settings = self.db.get_settings()
         self.search = ""
+        self.favorites_only = False
 
     # ------------------------------------------------------------- queries
 
     def filtered_memories(self) -> list[Memory]:
         items = sorted(self.memories, key=lambda m: m.day, reverse=True)
+        if self.favorites_only:
+            items = [m for m in items if m.favorite]
         q = self.search.strip().lower()
         if not q:
             return items
@@ -43,6 +46,10 @@ class AppState:
         self.db.upsert_memory(memory)
 
     def update(self, memory: Memory) -> None:
+        self.db.upsert_memory(memory)
+
+    def toggle_favorite(self, memory: Memory) -> None:
+        memory.favorite = not memory.favorite
         self.db.upsert_memory(memory)
 
     def remove(self, memory: Memory) -> None:

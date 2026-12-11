@@ -214,6 +214,7 @@ class TimeCapsuleApp:
                 self._open_memory,
                 self._confirm_delete_memory,
                 header=banner,
+                on_change=self.refresh,
             )
         elif self.tab_index == 1:
             self.content.content = build_gallery(

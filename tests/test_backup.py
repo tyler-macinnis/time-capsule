@@ -45,6 +45,53 @@ def test_backup_round_trip_replaces_everything(db, make_memory, sample_png, tmp_
     assert not os.path.exists(os.path.join(storage.APP_DIR, "restore.tmp"))
 
 
+def test_backup_round_trips_favorites(db, make_memory, tmp_path):
+    starred = make_memory(title="Starred")
+    starred.favorite = True
+    db.upsert_memory(starred)
+    db.upsert_memory(make_memory(title="Plain"))
+    backup = str(tmp_path / "backup.zip")
+    storage.create_backup(backup)
+    db.close()
+
+    storage.restore_backup(backup)
+
+    restored = Database()
+    try:
+        assert {m.title: m.favorite for m in restored.list_memories()} == {
+            "Starred": True,
+            "Plain": False,
+        }
+    finally:
+        restored.close()
+
+
+def test_restore_of_a_backup_from_before_favorites(db, tmp_path):
+    db.close()
+    old = tmp_path / "old.zip"
+    memory = {  # as 3.12.0 wrote it: no "favorite" key
+        "id": "a",
+        "title": "Old",
+        "day": "2020-05-01",
+        "notes": "",
+        "category": "",
+        "photos": [],
+        "created_at": "",
+    }
+    data = {"format": 1, "memories": [memory], "categories": {}, "settings": {}}
+    with zipfile.ZipFile(old, "w") as zf:
+        zf.writestr(storage.BACKUP_JSON, json.dumps(data))
+
+    storage.restore_backup(str(old))
+
+    restored = Database()
+    try:
+        (m,) = restored.list_memories()
+        assert (m.title, m.favorite) == ("Old", False)
+    finally:
+        restored.close()
+
+
 @pytest.mark.parametrize(
     "kind",
     [
