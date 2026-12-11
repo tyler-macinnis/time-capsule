@@ -194,6 +194,11 @@ def _convert(messages: list[dict[str, Any]]) -> tuple[str, list[dict[str, Any]]]
 
 
 class ClaudeClient:
+    def __init__(self) -> None:
+        # Running totals over every chat() call; the evals report them.
+        self.input_tokens = 0
+        self.output_tokens = 0
+
     def list_models(self) -> list[dict[str, Any]]:
         # list() inside the call: later pages are fetched while iterating.
         return [{"name": m.id} for m in self._call(lambda c: list(c.models.list()))]
@@ -229,6 +234,9 @@ class ClaudeClient:
         if model.startswith(FALLBACK_MODELS):
             request.update(betas=[FALLBACK_BETA], fallbacks="default")
         response = self._call(lambda c: c.beta.messages.create(**request))
+        # Counted before the refusal check: a refused request is billed too.
+        self.input_tokens += response.usage.input_tokens
+        self.output_tokens += response.usage.output_tokens
 
         if response.stop_reason == "refusal":
             raise ClaudeError("Claude declined to answer that question.")
