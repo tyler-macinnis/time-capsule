@@ -61,7 +61,7 @@ RELEASE = {
     "tag_name": "v3.12.0",
     "assets": [
         {"name": "TimeCapsule-Setup-3.12.0.exe"},
-        {"name": "Time.Capsule.3.12.0.portable.exe"},
+        {"name": "Time.Capsule.exe", "label": "Time.Capsule.3.12.0.portable.exe"},
         {"name": "TimeCapsule-3.12.0.apk"},
     ],
 }
@@ -71,7 +71,7 @@ RELEASE = {
     ("kind", "name"),
     [
         ("installer", "TimeCapsule-Setup-3.12.0.exe"),
-        ("portable", "Time.Capsule.3.12.0.portable.exe"),
+        ("portable", "Time.Capsule.exe"),
         ("android", "TimeCapsule-3.12.0.apk"),
     ],
 )
@@ -134,6 +134,24 @@ def test_swap_portable_replaces_old(tmp_path):
     assert not new.exists()
 
 
+def test_swap_portable_restores_exe_when_second_rename_fails(monkeypatch, tmp_path):
+    exe = tmp_path / "Time Capsule.exe"
+    exe.write_bytes(b"current")
+    new = tmp_path / "Time Capsule.exe.new"
+    new.write_bytes(b"newest")
+    real_rename = os.rename
+
+    def rename(src, dst):
+        if src == str(new):
+            raise PermissionError("held by a virus scanner")
+        real_rename(src, dst)
+
+    monkeypatch.setattr(updates.os, "rename", rename)
+    with pytest.raises(PermissionError):
+        updates.swap_portable(str(new), str(exe))
+    assert exe.read_bytes() == b"current"
+
+
 def test_remove_old_exe(tmp_path):
     exe = tmp_path / "Time Capsule.exe"
     old = tmp_path / "Time Capsule.exe.old"
@@ -182,11 +200,13 @@ def _shell(calls: list):
     )
 
 
-def _install(monkeypatch, kind, downloaded=True, swap_error=False):
+def _install(monkeypatch, kind, downloaded=True, swap_error=False, error=None):
     calls = []
 
     async def fake_download(asset, dest, on_progress):
         calls.append("download")
+        if error:
+            raise error
         return downloaded
 
     def fake_swap(new, exe):
@@ -227,5 +247,12 @@ def test_install_update_bad_download_keeps_app_running(monkeypatch):
 
 def test_install_update_unwritable_folder_keeps_app_running(monkeypatch):
     assert _install(monkeypatch, "portable", swap_error=True) == [
+        "download", "releases page"
+    ]
+
+
+def test_install_update_unexpected_error_keeps_app_running(monkeypatch):
+    error = ValueError("bad Content-Length")
+    assert _install(monkeypatch, "installed", error=error) == [
         "download", "releases page"
     ]

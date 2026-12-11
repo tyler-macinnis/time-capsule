@@ -365,7 +365,7 @@ class TimeCapsuleApp:
             elif ok:
                 updates.swap_portable(dest, sys.executable)
                 updates.launch([sys.executable])
-        except OSError:
+        except Exception:  # the modal progress dialog must always close
             ok = False
         self.page.pop_dialog()
         if ok:
