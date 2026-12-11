@@ -85,8 +85,9 @@ is signed with a debug key made on the runner: fine to try on a phone, but no
 later build installs over it, and uninstalling first deletes the memories on
 the phone. The release job refuses to run without the secrets.
 
-Create the key once, in a folder outside the repository. The `openssl` that
-comes with Git is enough:
+Create the key once. Git ignores `*.p12`, so the file can sit in the
+repository's root folder; never put it under `src/` or `res/`, which are
+packaged into the apps. The `openssl` that comes with Git is enough:
 
 ```powershell
 openssl req -x509 -newkey rsa:2048 -sha256 -days 10000 -noenc -subj "/CN=Time Capsule" -keyout key.pem -out cert.pem
