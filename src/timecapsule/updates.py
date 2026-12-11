@@ -125,10 +125,18 @@ def remove_old_exe(exe_path: str = sys.executable) -> None:
         pass
 
 
-def launch_installer(path: str) -> None:
-    """Run the setup without questions; it closes this app and reopens it."""
+def launch(args: list[str]) -> None:
+    """Start a program that outlives this one."""
     subprocess.Popen(
-        [path, "/SILENT", "/SUPPRESSMSGBOXES", "/NORESTART"],
+        args,
+        # Without this a new exe takes over this one's PyInstaller unpack
+        # folder, which is deleted when this app exits.
+        env={**os.environ, "PYINSTALLER_RESET_ENVIRONMENT": "1"},
         creationflags=getattr(subprocess, "DETACHED_PROCESS", 0),
         close_fds=True,
     )
+
+
+def launch_installer(path: str) -> None:
+    """Run the setup without questions; it reopens the app when done."""
+    launch([path, "/SILENT", "/SUPPRESSMSGBOXES", "/NORESTART"])

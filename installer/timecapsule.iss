@@ -47,5 +47,7 @@ Name: "{userdesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: de
 
 [Run]
 Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#StringChange(MyAppName, '&', '&&')}}"; Flags: nowait postinstall skipifsilent
+; After a silent install (the app updating itself) setup reopens the app.
+Filename: "{app}\{#MyAppExeName}"; Flags: nowait skipifnotsilent
 
 ; User data in {userappdata}\TimeCapsule is intentionally left untouched on uninstall.

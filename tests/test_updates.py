@@ -157,3 +157,75 @@ def test_download_error_midway_deletes(monkeypatch, tmp_path):
     with pytest.raises(OSError):
         asyncio.run(updates.download(_asset("sha256:x"), str(dest), lambda f: None))
     assert not dest.exists()
+
+
+# The shell's update flow, driven with a stand-in for TimeCapsuleApp.
+
+from types import SimpleNamespace
+
+from timecapsule.app import TimeCapsuleApp
+
+
+def _shell(calls: list):
+    async def close_window():
+        calls.append("window closed")
+
+    noop = lambda *_: None
+    return SimpleNamespace(
+        mobile=False,
+        page=SimpleNamespace(
+            show_dialog=noop, pop_dialog=noop, window=SimpleNamespace(close=close_window)
+        ),
+        state=SimpleNamespace(db=SimpleNamespace(close=lambda: calls.append("db closed"))),
+        _snack=noop,
+        _open_releases_page=lambda: calls.append("releases page"),
+    )
+
+
+def _install(monkeypatch, kind, downloaded=True, swap_error=False):
+    calls = []
+
+    async def fake_download(asset, dest, on_progress):
+        calls.append("download")
+        return downloaded
+
+    def fake_swap(new, exe):
+        if swap_error:
+            raise PermissionError("read-only folder")
+        calls.append("swapped")
+
+    monkeypatch.setattr(updates, "install_kind", lambda: kind)
+    monkeypatch.setattr(updates, "download", fake_download)
+    monkeypatch.setattr(updates, "swap_portable", fake_swap)
+    monkeypatch.setattr(updates, "launch", lambda args: calls.append("launched"))
+    monkeypatch.setattr(updates, "launch_installer", lambda p: calls.append("installer"))
+    asyncio.run(TimeCapsuleApp._install_update(_shell(calls), RELEASE))
+    return calls
+
+
+def test_install_update_from_source_opens_releases_page(monkeypatch):
+    assert _install(monkeypatch, "dev") == ["releases page"]
+
+
+def test_install_update_runs_installer_then_quits(monkeypatch):
+    assert _install(monkeypatch, "installed") == [
+        "download", "installer", "db closed", "window closed"
+    ]
+
+
+def test_install_update_swaps_portable_then_quits(monkeypatch):
+    assert _install(monkeypatch, "portable") == [
+        "download", "swapped", "launched", "db closed", "window closed"
+    ]
+
+
+def test_install_update_bad_download_keeps_app_running(monkeypatch):
+    assert _install(monkeypatch, "installed", downloaded=False) == [
+        "download", "releases page"
+    ]
+
+
+def test_install_update_unwritable_folder_keeps_app_running(monkeypatch):
+    assert _install(monkeypatch, "portable", swap_error=True) == [
+        "download", "releases page"
+    ]
