@@ -415,15 +415,24 @@ def restore_backup(source: str) -> None:
         except Exception as exc:  # nothing has changed yet: any failure = bad file
             raise BackupError(str(exc)) from exc
 
-        # A rename fails cleanly if a photo is held open, before anything
-        # changes; finally removes the old photos with the rest of staging.
-        if os.path.isdir(PHOTOS_DIR):
-            os.rename(PHOTOS_DIR, os.path.join(staging, "old_photos"))
+        # Move the old data aside. A rename fails cleanly while a file is held
+        # open (a second window, a question still running), and then whatever
+        # already moved goes back; finally removes the old data with staging.
+        old = os.path.join(staging, "old")
+        os.makedirs(old)
+        moved: list[tuple[str, str]] = []
+        try:
+            for path in (DB_FILE, DB_FILE + "-wal", DB_FILE + "-shm", PHOTOS_DIR):
+                if os.path.exists(path):
+                    aside = os.path.join(old, os.path.basename(path))
+                    os.rename(path, aside)
+                    moved.append((path, aside))
+        except OSError:
+            for path, aside in reversed(moved):
+                os.rename(aside, path)
+            raise
         # shortcut: not atomic, a crash between here and the last move leaves
-        # partial data; move the old DB aside too if that ever bites.
-        for suffix in ("", "-wal", "-shm"):
-            if os.path.exists(DB_FILE + suffix):
-                os.remove(DB_FILE + suffix)
+        # partial data; keep staging until the next start if that ever bites.
         shutil.move(os.path.join(staging, DB_NAME), DB_FILE)
         staged_photos = os.path.join(staging, PHOTOS_NAME)
         if os.path.isdir(staged_photos):

@@ -94,10 +94,11 @@ Rules that span files:
 ## Workflow
 
 - Work on `feature/<name>`, open the pull request into `develop`, then bring
-  `develop` to `main` by pull request, then back-merge `main` into `develop`
+  `develop` to `main` by pull request (for a release, from a `release/x.y.z`
+  branch that adds the version bump), then back-merge `main` into `develop`
   by pull request. Pull requests are merged with merge commits.
-- CI (tests plus a build, on Windows, and the Android APK on Linux) runs only
-  for pushes and pull requests to `main`. A pull request into `develop` gets
+- CI (tests plus a build, on Windows) runs only for pushes and pull requests
+  to `main`; pull requests also build the Android APK on Linux. A pull request into `develop` gets
   no CI, so run `python -m pytest` before opening one.
 - Commit messages follow Conventional Commits (`feat:`, `docs:`, `chore:`).
 - User-visible changes go under `## [Unreleased]` in `CHANGELOG.md`.
