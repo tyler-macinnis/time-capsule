@@ -182,6 +182,68 @@ def test_gallery_skips_photos_without_thumbnails(state, make_memory, sample_png)
     assert len(g.controls) == 1
 
 
+# ------------------------------------------------------------- photo viewer
+
+
+def _viewer_page():
+    page = _stub_page()
+    shown = []
+    page.show_dialog = shown.append
+    page.width, page.height, page.on_keyboard_event = 800, 600, "previous handler"
+    return page, shown
+
+
+def test_gallery_tile_opens_full_size_viewer(state, make_memory, sample_png):
+    names = [storage.import_photo(sample_png) for _ in range(2)]
+    state.add(make_memory(title="Album", day=date(2026, 3, 10), photos=names))
+    page, shown = _viewer_page()
+    build_gallery(page, state, _noop).controls[1].on_click(None)
+
+    dialog = shown[0]
+    images = [c for c in walk(dialog) if isinstance(c, ft.Image)]
+    assert [i.src for i in images] == [storage.photo_path(names[1])]  # not the thumb
+    assert "Album" in texts(dialog)
+    assert any(t.startswith("March 10, 2026") and "2 of 2" in t for t in texts(dialog))
+    tips = {c.tooltip for c in walk(dialog) if isinstance(c, ft.IconButton)}
+    assert {"Previous photo", "Next photo", "Close", "Open memory"} <= tips
+    assert page.on_keyboard_event != "previous handler"
+
+
+def test_photo_viewer_wraps_around_and_restores_keys(state, make_memory, sample_png):
+    from types import SimpleNamespace
+
+    from timecapsule.views.photo_viewer import PhotoViewer
+
+    m = make_memory(photos=[storage.import_photo(sample_png), "missing.jpg", "x.jpg"])
+    page, _ = _viewer_page()
+    viewer = PhotoViewer(page, [(n, m) for n in m.photos], 0, _noop)
+    viewer.open()
+
+    viewer._step(-1)
+    assert viewer.index == 2  # first wraps to last
+    page.on_keyboard_event(SimpleNamespace(key="Arrow Right"))
+    assert viewer.index == 0  # last wraps to first
+    viewer._swiped(SimpleNamespace(primary_velocity=-500.0))  # flick left: next
+    assert viewer.index == 1
+    assert "Photo not found" in texts(viewer.frame)  # missing file: placeholder
+    viewer._dismissed(None)
+    assert page.on_keyboard_event == "previous handler"
+
+
+def test_memory_card_thumb_opens_viewer_on_that_photo(state, make_memory, sample_png):
+    from types import SimpleNamespace
+
+    names = [storage.import_photo(sample_png) for _ in range(3)]
+    m = make_memory(title="Trip", photos=names)
+    state.add(m)
+    page, shown = _viewer_page()
+    card = memory_card(m, state, _noop, _noop)
+    thumbs = [c for c in walk(card) if isinstance(c, ft.Container) and c.ink]
+    thumbs[-1].on_click(SimpleNamespace(control=SimpleNamespace(page=page)))
+    images = [c for c in walk(shown[0]) if isinstance(c, ft.Image)]
+    assert [i.src for i in images] == [storage.photo_path(names[2])]
+
+
 # -------------------------------------------------------------------- stats
 
 
