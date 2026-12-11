@@ -7,10 +7,14 @@ on:
   workflow_call:
     inputs:
       release_tag:
-        description: "Attach the APK to this release (e.g. v3.10.0). Empty keeps it as a build artifact only."
+        description: "The release this APK is for (e.g. v3.10.0): requires the signing key. Release attaches the APK itself."
         type: string
         default: ""
   workflow_dispatch:
+
+# The build installs third-party packages, so it gets no write access.
+permissions:
+  contents: read
 
 jobs:
   apk:
@@ -60,9 +64,3 @@ jobs:
           name: Time-Capsule-android
           path: dist/*.apk
           retention-days: 14
-
-      - name: Attach the APK to the release
-        if: env.RELEASE_TAG != ''
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh release upload "$RELEASE_TAG" dist/*.apk
