@@ -28,8 +28,14 @@ def tool_use(id: str, name: str, **input) -> SimpleNamespace:
     return SimpleNamespace(type="tool_use", id=id, name=name, input=input)
 
 
-def response(*blocks, stop_reason: str = "end_turn") -> SimpleNamespace:
-    return SimpleNamespace(content=list(blocks), stop_reason=stop_reason)
+def response(
+    *blocks, stop_reason: str = "end_turn", tokens: tuple[int, int] = (1, 1)
+) -> SimpleNamespace:
+    return SimpleNamespace(
+        content=list(blocks),
+        stop_reason=stop_reason,
+        usage=SimpleNamespace(input_tokens=tokens[0], output_tokens=tokens[1]),
+    )
 
 
 def _signed_in(app_dir) -> None:
@@ -205,6 +211,22 @@ def test_ask_runs_end_to_end_through_the_claude_client(sdk, db, make_memory):
     results = sdk.requests[1]["messages"][-1]["content"]
     assert results[0]["tool_use_id"] == "t1"
     assert beach.id in results[0]["content"]
+
+
+def test_chat_keeps_running_totals_of_tokens_used(sdk):
+    sdk.replies = [
+        response(tool_use("t1", "search_memories", query="x"), tokens=(1200, 40)),
+        # Billed even though it is refused, so it still counts.
+        response(stop_reason="refusal", tokens=(1500, 7)),
+    ]
+    client = ClaudeClient()
+    assert (client.input_tokens, client.output_tokens) == (0, 0)
+
+    client.chat("m", [{"role": "user", "content": "Q"}], tools=TOOL_SPECS)
+    with pytest.raises(ClaudeError):
+        client.chat("m", [{"role": "user", "content": "Q"}])
+
+    assert (client.input_tokens, client.output_tokens) == (2700, 47)
 
 
 def test_list_models(sdk):

@@ -27,7 +27,7 @@ python -m pytest
 
 The tests need no network, Ollama, or Anthropic account. CI runs them on every push to `main`
 and every pull request into it. The evals for Ask your memories need Ollama
-and are run by hand (see [Evaluation](#evaluation)).
+or an Anthropic sign-in and are run by hand (see [Evaluation](#evaluation)).
 
 ## Building
 
@@ -270,15 +270,16 @@ The dialog picks the client from the `ai_provider` setting (`ollama` or
 
 The Claude path has unit tests with the SDK and `ant` stubbed; one test
 hands a profile in the documented shape to the real SDK. A real browser
-sign-in is not covered by any test. The path has not been run through the
-evals below; `evals/run_evals.py` only drives Ollama.
+sign-in is not covered by any test. `chat()` keeps running totals of the
+input and output tokens Anthropic reports, which the evals turn into tokens
+and cost per question.
 
 ### Evaluation
 
 [evals/run_evals.py](../evals/run_evals.py) loads 30 synthetic memories into a
-temporary database and asks 21 questions against the real local models:
-specific, date-range, and vague questions, plus four whose correct answer is
-"I don't know". Results from the latest run (full table in
+temporary database and asks 21 questions against a real model: specific,
+date-range, and vague questions, plus four whose correct answer is "I don't
+know". Results from the first Ollama run (full table in
 [evals/results.md](../evals/results.md)):
 
 | Metric | Result |
@@ -297,11 +298,42 @@ above are from the run after that change.
 
 The unit tests (`python -m pytest`) use a fake model client with
 deterministic embeddings and scripted replies, so they need no network and
-run in CI. The evals need Ollama and both models, so they are run by hand:
+run in CI. The evals need a real model, so they are run by hand. Each run
+writes `evals/results-<provider>-<model>.md` (a `:` in the model name
+becomes `-`):
 
 ```powershell
 python evals/run_evals.py
+python evals/run_evals.py --provider claude --input-price <USD> --output-price <USD>
+python evals/run_evals.py --provider claude --model claude-haiku-5-5 --input-price <USD> --output-price <USD>
+python evals/run_evals.py --compare
 ```
+
+- **Ollama** (the default) needs Ollama running with both models. `--model`
+  picks another chat model; the embedding model stays `nomic-embed-text`.
+- **Claude** uses the app's own Anthropic sign-in, made from the model
+  settings in Ask your memories; without one the script stops and says so.
+  API keys are not accepted. Every question is billed to that account. It
+  calls `ask()` with `embed_model=None`, exactly as the app does, so the
+  keyword search is what gets measured. `--model` defaults to
+  `claude-opus-5-5`.
+- **Prices** are per million tokens, from Anthropic's current price list for
+  the model, and must be given together. Nothing is hardcoded: without them
+  the report gives tokens per question and says cost was not computed.
+- **`--compare`** reads every `results-*.md` and writes
+  [evals/comparison.md](../evals/comparison.md): one column per run with
+  answerable questions answered with a correct citation, unanswerable ones
+  correctly declined, citation precision, recall@5 and the index it was
+  measured on, average latency, tool rounds, retries, and tokens and cost
+  per question, followed by every run's misses. Each results file carries
+  its run's data in an HTML comment at the end, which is what `--compare`
+  reads.
+
+Recall@5 is measured on the index each provider actually searches with:
+`MemoryIndex` (embeddings) for Ollama and `KeywordIndex` for Claude. The two
+recall figures compare the search methods, not the chat models. The system
+prompt and tool descriptions are the app's own, tuned once against Ollama
+(above) and not against Claude.
 
 ### Limitations
 
