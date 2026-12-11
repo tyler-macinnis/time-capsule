@@ -33,6 +33,17 @@ PRESETS: dict[str, str] = {
 
 _accent = DEFAULT_ACCENT
 _highlight = GOLD
+_compact = False
+
+
+def compact() -> bool:
+    """True on a phone, where views use sizes that fit a narrow screen."""
+    return _compact
+
+
+def set_compact(value: bool) -> None:
+    global _compact
+    _compact = value
 
 
 def accent() -> str:
@@ -68,15 +79,19 @@ def theme_mode(name: str | None) -> ft.ThemeMode:
 
 
 def apply_theme(page: ft.Page) -> None:
+    # On a phone the default 40px margin leaves dialogs too narrow to use.
+    dialogs = ft.DialogTheme(inset_padding=16) if _compact else None
     page.theme = ft.Theme(
         color_scheme_seed=_accent,
         use_material3=True,
         visual_density=ft.VisualDensity.COMFORTABLE,
+        dialog_theme=dialogs,
     )
     page.dark_theme = ft.Theme(
         color_scheme_seed=_accent,
         use_material3=True,
         visual_density=ft.VisualDensity.COMFORTABLE,
+        dialog_theme=dialogs,
     )
 
 
