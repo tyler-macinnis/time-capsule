@@ -21,6 +21,7 @@ from ..models import Memory
 from ..state import AppState
 from ..theme import accent, category_color, highlight
 from ..utils import time_since
+from .photo_viewer import PhotoViewer
 
 # Rail geometry (px)
 LINE_X = 19  # left edge of the 2px rail line (centered on x=20)
@@ -104,20 +105,30 @@ def _month_label(month_name: str) -> ft.Control:
     )
 
 
-def _thumb_strip(memory: Memory) -> ft.Control | None:
+def _thumb_strip(
+    memory: Memory, on_open: Callable[[Memory], None]
+) -> ft.Control | None:
     thumbs: list[ft.Control] = []
     shown = 0
-    for name in memory.photos[:4]:
+    photos = [(name, memory) for name in memory.photos]
+    for i, name in enumerate(memory.photos[:4]):
         path = storage.thumb_path(name)
         if os.path.exists(path):
             shown += 1
             thumbs.append(
-                ft.Image(
-                    src=path,
-                    width=72,
-                    height=72,
-                    fit=ft.BoxFit.COVER,
+                ft.Container(
+                    content=ft.Image(
+                        src=path,
+                        width=72,
+                        height=72,
+                        fit=ft.BoxFit.COVER,
+                        border_radius=8,
+                    ),
                     border_radius=8,
+                    ink=True,
+                    on_click=lambda e, i=i: PhotoViewer(
+                        e.control.page, photos, i, on_open
+                    ).open(),
                 )
             )
     if not thumbs:
@@ -207,7 +218,7 @@ def memory_card(
                 color=ft.Colors.ON_SURFACE_VARIANT,
             )
         )
-    strip = _thumb_strip(memory)
+    strip = _thumb_strip(memory, on_open)
     if strip:
         body.append(strip)
     if memory.category:

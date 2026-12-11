@@ -10,7 +10,7 @@ import flet as ft
 from .. import storage
 from ..models import Memory
 from ..state import AppState
-from ..utils import time_since
+from .photo_viewer import PhotoViewer
 
 
 def build_gallery(
@@ -40,51 +40,21 @@ def build_gallery(
             expand=True,
         )
 
-    def show_viewer(name: str, memory: Memory) -> None:
-        viewer = ft.AlertDialog(
-            content=ft.Column(
-                [
-                    ft.Image(
-                        src=storage.photo_path(name),
-                        fit=ft.BoxFit.CONTAIN,
-                        border_radius=8,
-                        expand=True,
-                    ),
-                    ft.Text(memory.title, weight=ft.FontWeight.BOLD),
-                    ft.Text(
-                        f"{memory.day.strftime('%B %d, %Y')} · {time_since(memory.day)}",
-                        size=12,
-                        color=ft.Colors.ON_SURFACE_VARIANT,
-                    ),
-                ],
-                tight=True,
-                spacing=6,
-                horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+    shown = [(n, m) for n, m in photos if os.path.exists(storage.thumb_path(n))]
+    tiles = [
+        ft.Container(
+            content=ft.Image(
+                src=storage.thumb_path(name), fit=ft.BoxFit.COVER, border_radius=10
             ),
-            actions=[
-                ft.TextButton(
-                    "Open memory",
-                    on_click=lambda _: (page.pop_dialog(), on_open_memory(memory)),
-                ),
-                ft.TextButton("Close", on_click=lambda _: page.pop_dialog()),
-            ],
+            tooltip=memory.title,
+            ink=True,
+            border_radius=10,
+            on_click=lambda _, i=i: PhotoViewer(
+                page, shown, i, on_open_memory
+            ).open(),
         )
-        page.show_dialog(viewer)
-
-    tiles = []
-    for name, memory in photos:
-        thumb = storage.thumb_path(name)
-        if not os.path.exists(thumb):
-            continue
-        tiles.append(
-            ft.Container(
-                content=ft.Image(src=thumb, fit=ft.BoxFit.COVER, border_radius=10),
-                tooltip=memory.title,
-                ink=True,
-                border_radius=10,
-                on_click=lambda _, n=name, m=memory: show_viewer(n, m),
-            )
-        )
+        for i, (name, memory) in enumerate(shown)
+    ]
 
     return ft.GridView(
         tiles,
