@@ -174,5 +174,8 @@ cython_debug/
 important_dates.json
 categories.json
 
+# Copied from res/ by "python build_release.py apk"
+src/assets/
+
 # Github
 /.github/instructions

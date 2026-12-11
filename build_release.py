@@ -1,4 +1,7 @@
-"""Build the Windows executable (flet pack) and, if available, the installer."""
+"""Build the Windows executable (flet pack) and, if available, the installer.
+
+``python build_release.py apk`` builds the Android app instead (flet build).
+"""
 
 import hashlib
 import io
@@ -97,7 +100,59 @@ def build_installer(version: str) -> None:
     print(f"Installer written to dist/TimeCapsule-Setup-{version}.exe")
 
 
+def android_build_number(version: str) -> int:
+    """Android installs an update only over a lower number: 3.9.0 -> 30900."""
+    major, minor, patch = (int(part) for part in version.split("."))
+    return major * 10000 + minor * 100 + patch
+
+
+def build_apk(version: str) -> None:
+    """Build dist/TimeCapsule-<version>.apk. The pipeline runs this
+    (.github/workflows/android.yml). On your own computer the first run asks
+    before it downloads the Android SDK, and fetches Flutter and a JDK
+    (several GB).
+
+    Without the FLET_ANDROID_SIGNING_* variables the APK is signed with a
+    debug key made on the machine that built it: fine to try out, but a phone
+    refuses to update it with an APK built anywhere else. See "Building the
+    Android app" in docs/developer-guide.md.
+    """
+    # flet build packages src/ only, so the app's image goes along as its
+    # assets folder; icon.png there becomes the launcher icon.
+    assets = os.path.join(ROOT, "src", "assets")
+    os.makedirs(assets, exist_ok=True)
+    image = os.path.join(ROOT, "res", "time.png")
+    for name in ("time.png", "icon.png"):
+        shutil.copyfile(image, os.path.join(assets, name))
+    subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "flet.cli",
+            "build",
+            "apk",
+            "--project",
+            "time_capsule",
+            "--build-version",
+            version,
+            "--build-number",
+            str(android_build_number(version)),
+            # Nobody is there to answer the install prompt in the pipeline.
+            *(["--yes"] if os.environ.get("CI") else []),
+        ],
+        check=True,
+        cwd=ROOT,
+    )
+    apk = os.path.join(ROOT, "dist", f"TimeCapsule-{version}.apk")
+    os.makedirs(os.path.dirname(apk), exist_ok=True)
+    shutil.copyfile(os.path.join(ROOT, "build", "apk", "TimeCapsule.apk"), apk)
+    print(f"APK written to dist/TimeCapsule-{version}.apk")
+
+
 if __name__ == "__main__":
     version = app_version()
-    build_exe()
-    build_installer(version)
+    if sys.argv[1:] == ["apk"]:
+        build_apk(version)
+    else:
+        build_exe()
+        build_installer(version)

@@ -2,8 +2,8 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-Time Capsule is a Windows desktop memory journal: Python 3.14, a Flet UI, and
-SQLite storage under `%APPDATA%\TimeCapsule`.
+Time Capsule is a Windows desktop memory journal, also built as an Android
+app: Python 3.14, a Flet UI, and SQLite storage under `%APPDATA%\TimeCapsule`.
 
 ## Commands
 
@@ -15,6 +15,7 @@ python -m pytest                                     # all tests
 python -m pytest tests/test_storage.py -k backup     # one file, filtered by name
 python -m pytest tests/test_state.py::test_name      # one test
 python build_release.py                              # dist/Time Capsule.exe, plus the installer if Inno Setup 6 is installed
+python build_release.py apk                          # dist/TimeCapsule-<version>.apk; normally left to the pipeline (locally the first run downloads several GB)
 python evals/run_evals.py                            # Ask-your-memories evals; needs Ollama and both models, run by hand
 ```
 
@@ -56,6 +57,12 @@ Rules that span files:
 - **Flet is pinned to 0.85.3.** Use its API as the existing views do:
   `ft.run(main)`, `page.show_dialog()` / `page.pop_dialog()` for dialogs and
   snack bars, `page.services` for the file picker.
+- **The same code runs on Android.** `TimeCapsuleApp.mobile` picks the phone
+  shell (bottom bar, no Ask your memories), and views read `theme.compact()`
+  for sizes that fit a narrow screen. Skip or replace anything a phone lacks
+  when `mobile` is set: `page.window`, a subprocess, a path from a save
+  dialog. Read "What differs on a phone" in
+  [docs/developer-guide.md](docs/developer-guide.md) first.
 - **Blocking work runs off the UI thread** from an `async` handler with
   `asyncio.to_thread` (update check, backup, model calls). The SQLite
   connection belongs to the UI thread, so worker code opens its own
@@ -89,9 +96,9 @@ Rules that span files:
 - Work on `feature/<name>`, open the pull request into `develop`, then bring
   `develop` to `main` by pull request, then back-merge `main` into `develop`
   by pull request. Pull requests are merged with merge commits.
-- CI (tests plus a build, on Windows) runs only for pushes and pull requests
-  to `main`. A pull request into `develop` gets no CI, so run
-  `python -m pytest` before opening one.
+- CI (tests plus a build, on Windows, and the Android APK on Linux) runs only
+  for pushes and pull requests to `main`. A pull request into `develop` gets
+  no CI, so run `python -m pytest` before opening one.
 - Commit messages follow Conventional Commits (`feat:`, `docs:`, `chore:`).
 - User-visible changes go under `## [Unreleased]` in `CHANGELOG.md`.
   Subheadings carry the version (`### Added in 3.6.0`). The release workflow

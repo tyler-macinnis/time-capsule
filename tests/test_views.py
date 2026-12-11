@@ -709,3 +709,46 @@ def test_ask_dialog_shows_why_a_sign_in_failed(state, monkeypatch):
     assert dlg.answer.value == "Signing in did not finish."
     assert dlg.sign_in_button.disabled is False
     assert dlg.sign_in_button.content == "Sign in with Anthropic"
+
+
+# ---------------------------------------------------------------- phone
+
+
+@pytest.fixture
+def compact():
+    from timecapsule import theme
+
+    theme.set_compact(True)
+    yield
+    theme.set_compact(False)
+
+
+PHONE_DIALOG_WIDTH = 360 - 2 * 16 - 2 * 24  # screen, dialog margin, its padding
+
+
+def test_compact_date_dialog_fits_a_phone_and_keeps_every_control(compact):
+    from timecapsule.views.date_dialog import DateDialog
+
+    dlg = DateDialog(_stub_page(), date(2026, 12, 10), _noop)
+
+    assert dlg.dialog.content.width <= PHONE_DIALOG_WIDTH
+    week = dlg.grid.controls[1]
+    assert sum(c.width for c in week.controls) + 6 * week.spacing <= PHONE_DIALOG_WIDTH
+    header = dlg.dialog.content.content.controls[0]
+    assert isinstance(header, ft.Column) and len(header.controls) == 2
+    in_header = list(walk(header))
+    assert dlg.month_dd in in_header and dlg.year_field in in_header
+    assert "Today" in [c.content for c in in_header if isinstance(c, ft.TextButton)]
+    assert len(_day_buttons(dlg)) == 31
+
+
+def test_compact_stats_rows_fit_a_phone(populated_state, compact, make_memory):
+    soon = date.today() + timedelta(days=3)
+    populated_state.add(make_memory(title="Soon", day=soon.replace(year=2020)))
+    s = build_stats(populated_state)
+
+    assert {"Memories by category", "Upcoming anniversaries", "Soon"} <= set(texts(s))
+    card_width = 360 - 2 * 20 - 2 * 20  # screen, list padding, section padding
+    for row in (c for c in walk(s) if isinstance(c, ft.Row)):
+        fixed = [c.width for c in row.controls if getattr(c, "width", None)]
+        assert sum(fixed) + row.spacing * (len(row.controls) - 1) <= card_width
