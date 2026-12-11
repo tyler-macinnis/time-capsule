@@ -85,20 +85,23 @@ is signed with a debug key made on the runner: fine to try on a phone, but no
 later build installs over it, and uninstalling first deletes the memories on
 the phone. The release job refuses to run without the secrets.
 
-Create the key once, in a folder outside the repository. The `openssl` that
-comes with Git is enough:
+Create the key once. Git ignores `*.p12` and `*.pem`, so the files can sit
+in the repository's root folder; never put them under `src/` or `res/`,
+which are packaged into the apps. The `openssl` that comes with Git is
+enough:
 
 ```powershell
-openssl req -x509 -newkey rsa:2048 -sha256 -days 10000 -noenc -subj "/CN=Time Capsule" -keyout key.pem -out cert.pem
+openssl req -x509 -newkey rsa:4096 -sha256 -days 10000 -noenc -subj "/CN=Time Capsule" -keyout key.pem -out cert.pem
 ```
 
 ```powershell
-openssl pkcs12 -export -inkey key.pem -in cert.pem -name timecapsule -keypbe AES-256-CBC -certpbe AES-256-CBC -macalg sha256 -out timecapsule.p12
+openssl pkcs12 -export -inkey key.pem -in cert.pem -name timecapsule -keypbe AES-256-CBC -certpbe AES-256-CBC -macalg sha256 -iter 600000 -out timecapsule.p12
 ```
 
-The second command asks for a password. Store the key and that password as
-secrets (the second command asks you to paste the password), then delete the
-two `.pem` files:
+The second command asks for a password; `-iter` sets how much work each
+guess at it costs someone who gets hold of the file. Store the key and that
+password as secrets (the second command below asks you to paste the
+password), then delete the two `.pem` files:
 
 ```powershell
 [Convert]::ToBase64String([IO.File]::ReadAllBytes("$PWD\timecapsule.p12")) | gh secret set ANDROID_KEYSTORE_BASE64 -R tyler-macinnis/time-capsule
