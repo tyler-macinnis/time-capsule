@@ -4,12 +4,6 @@ on:
   push:
     tags:
       - "v*.*.*"
-  workflow_dispatch:
-    inputs:
-      version:
-        description: "Version to release (e.g. 2.0.0) — must match a CHANGELOG entry"
-        required: true
-        type: string
 
 permissions:
   contents: write
@@ -28,11 +22,7 @@ jobs:
         id: version
         shell: pwsh
         run: |
-          if ('${{ github.event_name }}' -eq 'workflow_dispatch') {
-            $version = '${{ inputs.version }}'.TrimStart('v')
-          } else {
-            $version = '${{ github.ref_name }}'.TrimStart('v')
-          }
+          $version = '${{ github.ref_name }}'.TrimStart('v')
           if ($version -notmatch '^\d+\.\d+\.\d+$') {
             Write-Error "Invalid version: '$version' (expected e.g. 2.0.0)"
             exit 1
@@ -90,13 +80,7 @@ jobs:
         shell: pwsh
         run: |
           $version = '${{ steps.version.outputs.version }}'
-          $tag = "v$version"
-          # Create the tag if this was a manual dispatch without one
-          if ('${{ github.event_name }}' -eq 'workflow_dispatch') {
-            git tag $tag 2>$null
-            git push origin $tag 2>$null
-          }
-          gh release create $tag `
+          gh release create "v$version" `
             --title "Time Capsule $version" `
             --notes-file release_notes.md `
             "dist/TimeCapsule-Setup-$version.exe#TimeCapsule-Setup-$version.exe" `

@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed in 3.10.1
+
+- **Restore** no longer deletes your current photos when it cannot replace
+  the database, for example while a question in Ask your memories is still
+  running or a second Time Capsule window is open. It now changes nothing
+  and asks you to close the other window or wait, then try again.
+
 ## [3.10.0] - 2026-12-10
 
 ### Added in 3.10.0
