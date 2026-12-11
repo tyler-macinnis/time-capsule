@@ -90,10 +90,25 @@ jobs:
             "dist/Time Capsule.exe#Time.Capsule.$version.portable.exe"
 
   # Runs after the release exists, so an Android failure never blocks the
-  # Windows release: fix it and re-run this job to attach the APK.
+  # Windows release: fix it and re-run the failed jobs to attach the APK.
   android:
     needs: release
     uses: ./.github/workflows/android.yml
     with:
       release_tag: v${{ needs.release.outputs.version }}
     secrets: inherit
+
+  # Separate from the build so only this short job holds a write token.
+  attach-apk:
+    needs: [release, android]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Time-Capsule-android
+          path: apk
+      - name: Attach the APK to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: v${{ needs.release.outputs.version }}
+        run: gh release upload "$RELEASE_TAG" apk/*.apk --repo "$GITHUB_REPOSITORY"
