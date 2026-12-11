@@ -52,6 +52,12 @@ def build_exe() -> None:
             "res;res",
             "--product-name",
             "Time Capsule",
+            # About 4 MB that only httpx's command-line tool uses; the app
+            # never runs it, and httpx works without them.
+            *(
+                f"--pyinstaller-build-args=--exclude-module={module}"
+                for module in ("rich", "pygments", "markdown_it")
+            ),
         ],
         check=True,
         cwd=ROOT,
