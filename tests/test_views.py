@@ -407,3 +407,20 @@ def test_compact_stats_rows_fit_a_phone(populated_state, compact, make_memory):
     for row in (c for c in walk(s) if isinstance(c, ft.Row)):
         fixed = [c.width for c in row.controls if getattr(c, "width", None)]
         assert sum(fixed) + row.spacing * (len(row.controls) - 1) <= card_width
+
+
+def test_whats_new_dialog_shows_the_notes_and_scrolls():
+    from timecapsule.views.whats_new import WhatsNewDialog
+
+    shown = []
+    page = _stub_page()
+    page.show_dialog = shown.append
+    WhatsNewDialog(page, "3.13.0", "- **New.**").open()
+
+    dlg = shown[0]
+    assert dlg.title.value == "What's new in Time Capsule 3.13.0"
+    assert dlg.scrollable
+    assert [c.value for c in walk(dlg.content) if isinstance(c, ft.Markdown)] == [
+        "- **New.**"
+    ]
+    assert [b.content for b in dlg.actions] == ["Got it"]
