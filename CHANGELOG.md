@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.11.0] - 2026-12-11
+
 ### Removed in 3.11.0
 
 - **Ask your memories** is gone, along with its Ollama and Claude support.
