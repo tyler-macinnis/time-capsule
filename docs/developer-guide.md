@@ -4,7 +4,8 @@ How to run, test, build, and release Time Capsule, and how its "Ask your
 memories" feature works. For using the app, see the
 [user guide](user-guide.md).
 
-Time Capsule runs on Windows and needs Python 3.14.
+Time Capsule is a Windows desktop app, also built for Android, and needs
+Python 3.14.
 
 ## Running from source
 
@@ -42,40 +43,28 @@ compiles the installer to `dist/TimeCapsule-Setup-<version>.exe` from
 skipped with a notice.
 
 The installer also ships Anthropic's `ant` CLI, which carries out "Sign in
-with Anthropic". Before compiling the installer, `fetch_ant()` downloads the
-release pinned by `ANT_VERSION` into `dist/ant` and refuses it unless its
-SHA-256 equals `ANT_SHA256`. To move to a newer `ant`, change the version and
-copy the `windows_amd64` line from that release's `checksums.txt`. The
-portable executable does not contain `ant`.
+with Anthropic"; the portable executable does not. The build downloads the
+version pinned in `build_release.py` and refuses it unless its SHA-256
+matches. The comment above `ANT_VERSION` says how to move to a newer one.
 
 ## Building the Android app
 
 The pipeline builds the APK on a Linux runner, so nothing needs installing
 on your computer:
 
-- **CI** builds it for every push and pull request to `main`. Download the
-  run's **Time-Capsule-android** artifact to try a change on a phone before
-  it is released.
+- **CI** builds it for every pull request into `main`. Download the run's
+  **Time-Capsule-android** artifact to try a change on a phone before it is
+  released.
 - **Release** attaches `TimeCapsule-<version>.apk` to the GitHub release,
   after the Windows files. If the Android job fails, the Windows release is
   already published: fix the cause and re-run that job.
 - **Android** builds any branch by hand: **Actions → Android → Run
   workflow**.
 
-All three run [android.yml](../.github/workflows/android.yml), which calls
-`python build_release.py apk`. That runs `flet build apk` with the settings
-under `[tool.flet]` in [pyproject.toml](../pyproject.toml): the app id, and
-the two packages bundled into the APK.
-
-`flet build` packages only `src/`, so the script first copies `res/time.png`
-into `src/assets/` (ignored by git). The copy named `icon.png` becomes the
-launcher icon. The version comes from `VERSION`, and
-`android_build_number()` turns it into the rising number Android compares
-when it installs an update.
-
-The same command builds `dist/TimeCapsule-<version>.apk` on your own
-computer. The first run downloads Flutter, a JDK, and the Android SDK
-(several GB) into your user folder, and asks before it installs the SDK.
+All three run `python build_release.py apk`, which reads the settings under
+`[tool.flet]` in [pyproject.toml](../pyproject.toml). The same command builds
+`dist/TimeCapsule-<version>.apk` on your own computer; the first run
+downloads Flutter, a JDK, and the Android SDK (several GB).
 
 ### Signing
 
@@ -98,10 +87,9 @@ openssl req -x509 -newkey rsa:4096 -sha256 -days 10000 -noenc -subj "/CN=Time Ca
 openssl pkcs12 -export -inkey key.pem -in cert.pem -name timecapsule -keypbe AES-256-CBC -certpbe AES-256-CBC -macalg sha256 -iter 600000 -out timecapsule.p12
 ```
 
-The second command asks for a password; `-iter` sets how much work each
-guess at it costs someone who gets hold of the file. Store the key and that
-password as secrets (the second command below asks you to paste the
-password), then delete the two `.pem` files:
+The second command asks for a password. Store the key and that password as
+secrets (the second command below asks you to paste the password), then
+delete the two `.pem` files:
 
 ```powershell
 [Convert]::ToBase64String([IO.File]::ReadAllBytes("$PWD\timecapsule.p12")) | gh secret set ANDROID_KEYSTORE_BASE64 -R tyler-macinnis/time-capsule
@@ -139,18 +127,18 @@ a narrow screen.
 - **Data** lives in the app's private folder, which Flet names in
   `FLET_APP_STORAGE_DATA`. Android deletes it when the app is uninstalled.
 
-## Branches
-
-- `main` holds released code.
-- `develop` collects work for the next release. Make changes on a
-  `feature/<name>` branch and open a pull request into `develop`.
-
 ## Publishing a release
 
+Work reaches `main` the same way every time: `feature/<name>` branches merge
+into `develop` by pull request, and `develop` goes to `main` by pull request.
+For a release, that pull request comes from a `release/x.y.z` branch, which
+adds the version bump.
+
 Releases are built and published by
-[.github/workflows/release.yml](../.github/workflows/release.yml). It refuses to
-run unless the tag, the app version, and the changelog agree, so follow these
-steps in order (replace `x.y.z` with the new version):
+[.github/workflows/release.yml](../.github/workflows/release.yml) when a
+version tag is pushed. It refuses to run unless the tag, the app version, and
+the changelog agree, so follow these steps in order (replace `x.y.z` with the
+new version):
 
 1. Create a `release/x.y.z` branch from `develop`.
 2. Set `VERSION = "x.y.z"` in
@@ -169,30 +157,13 @@ steps in order (replace `x.y.z` with the new version):
    git push origin vx.y.z
    ```
 
-   Or run the **Release** workflow by hand from the GitHub Actions tab and
-   enter the version; it creates and pushes the tag for you.
 6. Open a pull request from `main` into `develop` so the two branches match
    again.
 
-The workflow then:
-
-- checks the version matches `VERSION` in the app,
-- fails if there is no matching `CHANGELOG.md` entry,
-- runs the tests,
-- builds the portable executable and the installer, and
-- publishes a GitHub release with `TimeCapsule-Setup-<version>.exe` and the
-  portable executable attached. The release page lists the portable one as
-  `Time.Capsule.<version>.portable.exe`, but that is only a display label:
-  the file itself is named `Time.Capsule.exe`, so that is what downloads and
-  what appears in its download URL.
-
-A second job then builds the Android app and attaches
-`TimeCapsule-<version>.apk` to the same release. It needs the signing
-secrets from [Signing](#signing) and stops with a message if they are
-missing; the Windows release is already published by then.
-
-If a check fails, fix the version or changelog, push, and run the workflow
-again (or delete and re-push the tag).
+The workflow runs the tests, builds the executable and the installer, and
+publishes the release with both attached; a second job then attaches the
+APK. If a check fails, fix the version or changelog, then delete the tag and
+push it again on the fixed commit.
 
 ## How "Ask your memories" works
 
@@ -234,71 +205,36 @@ conversation; one retry, then "I couldn't find that in your memories."
 ### Claude as the chat model
 
 [src/timecapsule/ai/claude.py](../src/timecapsule/ai/claude.py) implements
-the same `LLMClient` interface with the official `anthropic` package, so the
-tool loop, answer validation, and citation checks in `ask.py` are shared.
-The dialog picks the client from the `ai_provider` setting (`ollama` or
-`claude`). What differs:
+the same `LLMClient` interface with the official `anthropic` package,
+translating the loop's Ollama-style messages, so the tool loop, answer
+validation, and citation checks in `ask.py` are shared. The dialog picks the
+client from the `ai_provider` setting (`ollama` or `claude`). What differs:
 
 - **Search is by keyword.** Anthropic has no embedding model, so `ask()` is
   called with `embed_model=None` and uses `KeywordIndex` in `index.py`: it
   ranks memories by the query words they contain, weighting rare words
   higher. The system prompt tells the model the search matches words.
-- **Messages are translated, not shared.** `ask.py` builds Ollama-style
-  messages; `_convert()` turns them into Anthropic's (system prompt as a
-  parameter, tool calls as `tool_use` blocks, tool results grouped into one
-  user message and matched to calls by order).
-- **The tool list is sent on every request.** The API rejects a history
-  containing tool calls without it, so the final "answer now" turn uses
-  `tool_choice: none` plus a JSON schema in `output_config`.
-- **Thinking blocks are dropped.** Replaying them requires a request prefix
-  that never changes; the loop does not guarantee that, so reasoning is not
-  carried between tool rounds.
-- **Refusals fall back server-side** (`fallbacks="default"`) on the model
-  families that accept it; a refusal that still comes back is shown as a
-  message.
 - **The only credential is a Console sign-in made from the app.** The SDK
   can use and renew a sign-in but cannot start one, so `sign_in()` runs
   `ant auth login` (the `ant` beside the installed app, or one on `PATH`)
   with `ANTHROPIC_CONFIG_DIR` set to `%APPDATA%\TimeCapsule\anthropic`.
   That keeps the sign-in out of `%APPDATA%\Anthropic`, which other
   Anthropic tools share, and out of the `settings` table, which is written
-  into backups. `_call` loads that profile and passes it as
-  `anthropic.Anthropic(config=...)`, so the SDK never falls back to
-  `ANTHROPIC_API_KEY` or another profile. API keys are not read at all.
+  into backups. The client passes that profile to the SDK as its only
+  credential, so `ANTHROPIC_API_KEY` and other profiles are never read.
 - `anthropic` is imported inside the client, so the app starts and Ollama
   works even if the package is missing.
 
-The Claude path has unit tests with the SDK and `ant` stubbed; one test
-hands a profile in the documented shape to the real SDK. A real browser
-sign-in is not covered by any test. `chat()` keeps running totals of the
-input and output tokens Anthropic reports, which the evals turn into tokens
-and cost per question.
+The Claude path has unit tests with the SDK and `ant` stubbed. A real
+browser sign-in is not covered by any test.
 
 ### Evaluation
 
 [evals/run_evals.py](../evals/run_evals.py) loads 30 synthetic memories into a
 temporary database and asks 21 questions against a real model: specific,
 date-range, and vague questions, plus four whose correct answer is "I don't
-know". Results from the first Ollama run (full table in
-[evals/results.md](../evals/results.md)):
-
-| Metric | Result |
-| --- | --- |
-| Retrieval recall@5 (embedding search alone) | 91% |
-| Citation precision (cited memories that are expected) | 96% |
-| Answerable questions answered with a correct citation | 100% (17 of 17) |
-| Unanswerable questions correctly declined | 100% (4 of 4) |
-| Average latency per question (model already loaded) | 7.8 s |
-
-The first run scored 16 of 17 and 3 of 4. It answered "What is my sister's
-name?" with the daughter's name, citing a real memory, and it looked for a
-birth date with a guessed date range instead of a search. Both were fixed by
-one round of changes to the system prompt and tool descriptions; the numbers
-above are from the run after that change.
-
-The unit tests (`python -m pytest`) use a fake model client with
-deterministic embeddings and scripted replies, so they need no network and
-run in CI. The evals need a real model, so they are run by hand. Each run
+know". The unit tests use a fake model client instead, so they need no
+network; the evals need a real model, so they are run by hand. Each run
 writes `evals/results-<provider>-<model>.md` (a `:` in the model name
 becomes `-`):
 
@@ -313,63 +249,20 @@ python evals/run_evals.py --compare
   picks another chat model; the embedding model stays `nomic-embed-text`.
 - **Claude** uses the app's own Anthropic sign-in, made from the model
   settings in Ask your memories; without one the script stops and says so.
-  API keys are not accepted. Every question is billed to that account. It
-  calls `ask()` with `embed_model=None`, exactly as the app does, so the
-  keyword search is what gets measured. `--model` defaults to
+  Every question is billed to that account. `--model` defaults to
   `claude-opus-5-5`.
 - **Prices** are per million tokens, from Anthropic's current price list for
-  the model, and must be given together. Nothing is hardcoded: without them
-  the report gives tokens per question and says cost was not computed.
-- **`--compare`** reads every `results-*.md` and writes
-  [evals/comparison.md](../evals/comparison.md): one column per run with
-  answerable questions answered with a correct citation, unanswerable ones
-  correctly declined, citation precision, recall@5 and the index it was
-  measured on, average latency, tool rounds, retries, and tokens and cost
-  per question, followed by every run's misses. Each results file carries
-  its run's data in an HTML comment at the end, which is what `--compare`
-  reads.
+  the model, and must be given together. Without them the report gives
+  tokens per question and says cost was not computed.
+- **`--compare`** writes [evals/comparison.md](../evals/comparison.md) from
+  every `results-*.md`: one column per run, followed by every run's misses.
 
-Recall@5 is measured on the index each provider actually searches with:
-`MemoryIndex` (embeddings) for Ollama and `KeywordIndex` for Claude. The two
-recall figures compare the search methods, not the chat models. The system
-prompt and tool descriptions are the app's own, tuned once against Ollama
-(above) and not against Claude.
-
-#### Ollama and Claude compared
-
-From [evals/comparison.md](../evals/comparison.md), all three run on
-2026-12-11 with the system prompt and tool descriptions unchanged. Cost uses
-Anthropic's list prices on that date (Opus 5.5: $4 input, $20 output; Haiku
-5.5: $0.10 input, $0.50 output, per million tokens):
-
-| Metric | Ollama `qwen2.5:7b` | Claude `claude-opus-5-5` | Claude `claude-haiku-5-5` |
-| --- | --- | --- | --- |
-| Answerable questions answered with a correct citation | 100% (17 of 17) | 94% (16 of 17) | 94% (16 of 17) |
-| Unanswerable questions correctly declined | 100% (4 of 4) | 75% (3 of 4) | 75% (3 of 4) |
-| Citation precision | 96% | 88% | 92% |
-| Retrieval recall@5 | 91% (`MemoryIndex`) | 71% (`KeywordIndex`) | 71% (`KeywordIndex`) |
-| Average latency per question | 7.7 s | 3.6 s | 2.6 s |
-| Average tool rounds per question | 1.6 | 1.8 | 1.6 |
-| Answers that needed the retry | 7 of 21 | 0 of 21 | 0 of 21 |
-| Average tokens per question (in / out) | not recorded | 3,840 / 288 | 3,745 / 315 |
-| Average cost per question | none (local) | $0.0211 ($0.44 for all 21) | $0.0005 ($0.01 for all 21) |
-
-The misses, as scored:
-
-- **"When did we get a cat?" (both Claude models).** Both answered that
-  there is no memory of a cat, but cited the memory about adopting the dog
-  as the closest match. An unanswerable question counts as declined only
-  when nothing is cited, so both are misses.
-- **"When did we have a rough time with the dog?" (Opus).** The memory
-  says "Biscuit had knee surgery" and never "dog", so keyword search did
-  not find it and Opus said it couldn't find the answer. Embedding search
-  finds it, which is the recall gap in the table.
-- **"What happened last October?" (Haiku).** With today pinned to
-  December 2026, Haiku listed October 2025 instead of October 2026.
-
-Ollama scored higher here, but its prompt was tuned once against this same
-set and Claude's was not, so the comparison favors it. One run each; the
-numbers move a little between runs.
+The latest results are in [evals/comparison.md](../evals/comparison.md).
+When reading them: recall@5 is measured on the index each provider actually
+searches with (`MemoryIndex` for Ollama, `KeywordIndex` for Claude), so the
+two recall figures compare search methods, not chat models. The system
+prompt and tool descriptions were tuned once against Ollama on this set and
+not against Claude, which favors Ollama.
 
 ### Limitations
 
@@ -377,11 +270,10 @@ numbers move a little between runs.
   prompt, and the prompt was tuned once against it. Treat the numbers as a
   regression check, not as a measure of accuracy on real journals.
 - Citation checking proves an answer points at memories the model actually
-  retrieved. It does not prove the model read them correctly, as the
-  "sister" failure above shows.
-- With tools available the model often writes its final answer as prose
-  instead of JSON (7 of 21 eval questions), which uses up the single retry
-  and adds a model call.
+  retrieved. It does not prove the model read them correctly: a model can
+  cite the right memory and still name the wrong person in it.
+- With tools available, a local model often writes its final answer as prose
+  instead of JSON, which uses up the single retry and adds a model call.
 - Search ranks every memory in pure Python on each question. That is fine
   for a personal journal of hundreds or a few thousand memories, not for
   much larger collections.

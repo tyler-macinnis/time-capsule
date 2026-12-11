@@ -15,7 +15,7 @@ every launch, and a stats dashboard.
 [![CI](https://github.com/tyler-macinnis/time-capsule/actions/workflows/ci.yml/badge.svg)](https://github.com/tyler-macinnis/time-capsule/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-FFB300)](LICENSE)
 ![Python 3.14](https://img.shields.io/badge/python-3.14-0288D1?logo=python&logoColor=white)
-![Platform: Windows](https://img.shields.io/badge/platform-Windows-546E7A)
+![Platform: Windows | Android](https://img.shields.io/badge/platform-Windows%20%7C%20Android-546E7A)
 
 [**Download**](https://github.com/tyler-macinnis/time-capsule/releases/latest) ·
 [User guide](docs/user-guide.md) ·
