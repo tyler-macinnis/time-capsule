@@ -19,8 +19,9 @@ import flet as ft
 from .. import storage
 from ..models import Memory
 from ..state import AppState
-from ..theme import accent, category_color
+from ..theme import accent, category_color, highlight
 from ..utils import time_since
+from .photo_viewer import PhotoViewer
 
 # Rail geometry (px)
 LINE_X = 19  # left edge of the 2px rail line (centered on x=20)
@@ -104,20 +105,30 @@ def _month_label(month_name: str) -> ft.Control:
     )
 
 
-def _thumb_strip(memory: Memory) -> ft.Control | None:
+def _thumb_strip(
+    memory: Memory, on_open: Callable[[Memory], None]
+) -> ft.Control | None:
     thumbs: list[ft.Control] = []
     shown = 0
-    for name in memory.photos[:4]:
+    photos = [(name, memory) for name in memory.photos]
+    for i, name in enumerate(memory.photos[:4]):
         path = storage.thumb_path(name)
         if os.path.exists(path):
             shown += 1
             thumbs.append(
-                ft.Image(
-                    src=path,
-                    width=72,
-                    height=72,
-                    fit=ft.BoxFit.COVER,
+                ft.Container(
+                    content=ft.Image(
+                        src=path,
+                        width=72,
+                        height=72,
+                        fit=ft.BoxFit.COVER,
+                        border_radius=8,
+                    ),
                     border_radius=8,
+                    ink=True,
+                    on_click=lambda e, i=i: PhotoViewer(
+                        e.control.page, photos, i, on_open
+                    ).open(),
                 )
             )
     if not thumbs:
@@ -142,9 +153,15 @@ def memory_card(
     state: AppState,
     on_open: Callable[[Memory], None],
     on_delete: Callable[[Memory], None],
+    on_change: Callable[[], None] = lambda: None,
 ) -> ft.Control:
     """The card body shown to the right of the rail."""
     color = category_color(state.categories, memory.category)
+
+    def toggle_star(_) -> None:
+        state.toggle_favorite(memory)
+        on_change()
+
     body: list[ft.Control] = [
         ft.Row(
             [
@@ -153,6 +170,13 @@ def memory_card(
                     size=16,
                     weight=ft.FontWeight.BOLD,
                     expand=True,
+                ),
+                ft.IconButton(
+                    icon=ft.Icons.STAR if memory.favorite else ft.Icons.STAR_BORDER,
+                    icon_color=highlight() if memory.favorite else None,
+                    icon_size=18,
+                    tooltip="Unstar memory" if memory.favorite else "Star memory",
+                    on_click=toggle_star,
                 ),
                 ft.IconButton(
                     icon=ft.Icons.EDIT_OUTLINED,
@@ -194,7 +218,7 @@ def memory_card(
                 color=ft.Colors.ON_SURFACE_VARIANT,
             )
         )
-    strip = _thumb_strip(memory)
+    strip = _thumb_strip(memory, on_open)
     if strip:
         body.append(strip)
     if memory.category:
@@ -232,11 +256,12 @@ def _timeline_entry(
     state: AppState,
     on_open: Callable[[Memory], None],
     on_delete: Callable[[Memory], None],
+    on_change: Callable[[], None],
 ) -> ft.Control:
     """A memory card on the rail: line + category dot + card."""
     color = category_color(state.categories, memory.category)
     card = ft.Container(
-        content=memory_card(memory, state, on_open, on_delete),
+        content=memory_card(memory, state, on_open, on_delete, on_change),
         margin=ft.Margin.only(left=CONTENT_LEFT, bottom=CARD_GAP),
     )
     return ft.Stack(
@@ -248,9 +273,11 @@ def _timeline_entry(
     )
 
 
-def _empty_state(searching: bool, query: str) -> ft.Control:
+def _empty_state(searching: bool, query: str, starred: bool = False) -> ft.Control:
     if searching:
         icon, text = ft.Icons.SEARCH_OFF, f"No memories match \u201c{query}\u201d"
+    elif starred:
+        icon, text = ft.Icons.STAR_BORDER, "No starred memories yet"
     else:
         icon, text = (
             ft.Icons.FAVORITE_BORDER,
@@ -275,12 +302,33 @@ def build_timeline(
     on_open: Callable[[Memory], None],
     on_delete: Callable[[Memory], None],
     header: ft.Control | None = None,
+    on_change: Callable[[], None] = lambda: None,
 ) -> ft.Control:
     memories = state.filtered_memories()
     query = state.search.strip()
     controls: list[ft.Control] = []
     if header:
         controls.append(ft.Container(content=header, margin=ft.Margin.only(bottom=14)))
+
+    def toggle_starred_only(_) -> None:
+        state.favorites_only = not state.favorites_only
+        on_change()
+
+    # The filter shows once there is something to filter by.
+    if state.favorites_only or any(m.favorite for m in state.memories):
+        controls.append(
+            ft.Row(
+                [
+                    ft.Chip(
+                        label="Starred only",
+                        leading=ft.Icon(ft.Icons.STAR, size=16, color=highlight()),
+                        selected=state.favorites_only,
+                        show_checkmark=False,  # it would cover the star
+                        on_select=toggle_starred_only,
+                    )
+                ]
+            )
+        )
     if query and memories:
         count = len(memories)
         controls.append(
@@ -296,7 +344,7 @@ def build_timeline(
             )
         )
     if not memories:
-        controls.append(_empty_state(bool(query), query))
+        controls.append(_empty_state(bool(query), query, state.favorites_only))
     year: int | None = None
     month: int | None = None
     for m in memories:
@@ -307,5 +355,5 @@ def build_timeline(
         if m.day.month != month:
             month = m.day.month
             controls.append(_month_label(m.day.strftime("%B")))
-        controls.append(_timeline_entry(m, state, on_open, on_delete))
+        controls.append(_timeline_entry(m, state, on_open, on_delete, on_change))
     return ft.ListView(controls, spacing=0, padding=20, expand=True)
