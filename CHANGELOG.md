@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.11.0] - 2026-12-11
+
+### Removed in 3.11.0
+
+- **Ask your memories** is gone, along with its Ollama and Claude support.
+  The installer no longer ships Anthropic's `ant` CLI and removes the copy an
+  earlier version installed. On first start the app deletes what the
+  feature left behind: its search index, its model settings, and the
+  Anthropic sign-in in `%APPDATA%\TimeCapsule\anthropic`. Your memories,
+  photos, and other settings are untouched.
+
 ## [3.10.1] - 2026-12-11
 
 ### Changed in 3.10.1

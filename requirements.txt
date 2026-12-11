@@ -3,4 +3,3 @@ flet[cli,desktop]==0.85.3
 pillow>=12.2
 pyinstaller>=6.20,<7
 pytest>=8.4,<9
-anthropic>=2.18,<3

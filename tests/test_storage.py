@@ -22,6 +22,21 @@ def test_fresh_db_has_no_memories_or_settings(db):
     assert db.get_settings() == {}
 
 
+def test_reopen_drops_what_ask_your_memories_left(db):
+    db._conn.execute("CREATE TABLE IF NOT EXISTS embeddings (memory_id TEXT)")
+    db.set_setting("ai_provider", "claude")
+    db.set_setting("aim", "kept")  # "_" in the pattern is literal
+    db.close()
+    db2 = Database()
+    try:
+        assert db2.get_settings() == {"aim": "kept"}
+        assert not db2._conn.execute(
+            "SELECT name FROM sqlite_master WHERE name = 'embeddings'"
+        ).fetchall()
+    finally:
+        db2.close()
+
+
 def test_reopen_does_not_reseed_deleted_categories(db, temp_storage):
     for name in DEFAULT_CATEGORIES:
         db.delete_category(name)
