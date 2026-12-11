@@ -44,17 +44,18 @@ def bundled_changelog(tmp_path, monkeypatch):
 
 
 @pytest.mark.parametrize(
-    ("last_run", "current", "shown"),
+    ("last_run", "current", "has_memories", "shown"),
     [
-        (None, "3.13.0", False),  # fresh install
-        ("3.13.0", "3.13.0", False),
-        ("3.14.0", "3.13.0", False),  # went back a version
-        ("3.12.0", "3.13.0", True),
-        ("3.13.0", "3.14.0", False),  # no released entry for it
+        (None, "3.13.0", False, False),  # fresh install
+        (None, "3.13.0", True, True),  # update from 3.12.0, which kept no version
+        ("3.13.0", "3.13.0", True, False),
+        ("3.14.0", "3.13.0", True, False),  # went back a version
+        ("3.12.0", "3.13.0", False, True),
+        ("3.13.0", "3.14.0", True, False),  # no released entry for it
     ],
 )
-def test_whats_new(bundled_changelog, last_run, current, shown):
-    notes = updates.whats_new(last_run, current)
+def test_whats_new(bundled_changelog, last_run, current, has_memories, shown):
+    notes = updates.whats_new(last_run, current, has_memories)
     assert (notes is not None) == shown
     if shown:
         assert "What's new." in notes

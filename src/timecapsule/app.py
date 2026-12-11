@@ -198,7 +198,8 @@ class TimeCapsuleApp:
         last_run = self.state.settings.get("last_run_version")
         if last_run != VERSION:
             self.state.set_setting("last_run_version", VERSION)
-            if notes := updates.whats_new(last_run):
+            has_memories = bool(self.state.memories)
+            if notes := updates.whats_new(last_run, has_memories=has_memories):
                 WhatsNewDialog(page, VERSION, notes).open()
         if self.state.settings.get("update_check", "on") != "off":
             page.run_task(self._startup_update_check)

@@ -53,9 +53,13 @@ def changelog_section(text: str, version: str) -> str | None:
     return (match.group(1).strip() or None) if match else None
 
 
-def whats_new(last_run: str | None, current: str = VERSION) -> str | None:
+def whats_new(
+    last_run: str | None, current: str = VERSION, has_memories: bool = False
+) -> str | None:
     """The notes to show once after an update to current: None on a fresh
     install, the same version, or when the changelog has no entry for it."""
+    # 3.12.0 and earlier never recorded last_run_version: memories mean an update.
+    last_run = last_run or ("3.12.0" if has_memories else None)
     if not last_run or not is_newer(current, last_run):
         return None
     # The builds put CHANGELOG.md in res/; run from source it is at the root.
