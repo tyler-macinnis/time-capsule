@@ -335,6 +335,42 @@ recall figures compare the search methods, not the chat models. The system
 prompt and tool descriptions are the app's own, tuned once against Ollama
 (above) and not against Claude.
 
+#### Ollama and Claude compared
+
+From [evals/comparison.md](../evals/comparison.md), all three run on
+2026-12-11 with the system prompt and tool descriptions unchanged. Cost uses
+Anthropic's list prices on that date (Opus 5.5: $4 input, $20 output; Haiku
+5.5: $0.10 input, $0.50 output, per million tokens):
+
+| Metric | Ollama `qwen2.5:7b` | Claude `claude-opus-5-5` | Claude `claude-haiku-5-5` |
+| --- | --- | --- | --- |
+| Answerable questions answered with a correct citation | 100% (17 of 17) | 94% (16 of 17) | 94% (16 of 17) |
+| Unanswerable questions correctly declined | 100% (4 of 4) | 75% (3 of 4) | 75% (3 of 4) |
+| Citation precision | 96% | 88% | 92% |
+| Retrieval recall@5 | 91% (`MemoryIndex`) | 71% (`KeywordIndex`) | 71% (`KeywordIndex`) |
+| Average latency per question | 7.7 s | 3.6 s | 2.6 s |
+| Average tool rounds per question | 1.6 | 1.8 | 1.6 |
+| Answers that needed the retry | 7 of 21 | 0 of 21 | 0 of 21 |
+| Average tokens per question (in / out) | not recorded | 3,840 / 288 | 3,745 / 315 |
+| Average cost per question | none (local) | $0.0211 ($0.44 for all 21) | $0.0005 ($0.01 for all 21) |
+
+The misses, as scored:
+
+- **"When did we get a cat?" (both Claude models).** Both answered that
+  there is no memory of a cat, but cited the memory about adopting the dog
+  as the closest match. An unanswerable question counts as declined only
+  when nothing is cited, so both are misses.
+- **"When did we have a rough time with the dog?" (Opus).** The memory
+  says "Biscuit had knee surgery" and never "dog", so keyword search did
+  not find it and Opus said it couldn't find the answer. Embedding search
+  finds it, which is the recall gap in the table.
+- **"What happened last October?" (Haiku).** With today pinned to
+  December 2026, Haiku listed October 2025 instead of October 2026.
+
+Ollama scored higher here, but its prompt was tuned once against this same
+set and Claude's was not, so the comparison favors it. One run each; the
+numbers move a little between runs.
+
 ### Limitations
 
 - The eval set is small, synthetic, and written by the same person as the
