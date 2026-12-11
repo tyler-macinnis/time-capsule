@@ -120,13 +120,51 @@ def test_timeline_card_click_and_buttons_wired(populated_state):
     opened, deleted = [], []
     tl = build_timeline(populated_state, opened.append, deleted.append)
     buttons = [c for c in walk(tl) if isinstance(c, ft.IconButton)]
-    # one edit + one delete button per memory
-    assert len(buttons) == 2 * len(populated_state.memories)
-    edit, delete = buttons[0], buttons[1]
+    # one star + one edit + one delete button per memory
+    assert len(buttons) == 3 * len(populated_state.memories)
+    edit, delete = buttons[1], buttons[2]
     edit.on_click(None)
     delete.on_click(None)
     assert opened == [populated_state.filtered_memories()[0]]
     assert deleted == [populated_state.filtered_memories()[0]]
+
+
+def test_star_button_and_starred_only_filter(populated_state):
+    refreshed = []
+
+    def build(**kw):
+        return build_timeline(populated_state, _noop, _noop, **kw)
+
+    def of_type(tl, kind):
+        return [c for c in walk(tl) if isinstance(c, kind)]
+
+    tl = build(on_change=lambda: refreshed.append(1))
+    assert not of_type(tl, ft.Chip)  # no filter until something is starred
+    star = of_type(tl, ft.IconButton)[0]
+    assert star.icon == ft.Icons.STAR_BORDER
+    star.on_click(None)
+    assert populated_state.filtered_memories()[0].favorite
+    assert refreshed == [1]
+
+    tl = build(on_change=lambda: refreshed.append(1))
+    assert of_type(tl, ft.IconButton)[0].icon == ft.Icons.STAR
+    (chip,) = of_type(tl, ft.Chip)
+    assert not chip.selected
+    chip.on_select(None)
+    assert populated_state.favorites_only
+    assert refreshed == [1, 1]
+
+    tl = build()
+    assert of_type(tl, ft.Chip)[0].selected
+    assert "Hike" in texts(tl) and "Dinner" not in texts(tl)
+    populated_state.search = "dinner"  # combines with search
+    assert any("No memories match" in t for t in texts(build()))
+
+    populated_state.search = ""
+    populated_state.toggle_favorite(populated_state.filtered_memories()[0])
+    tl = build()
+    assert any("No starred memories" in t for t in texts(tl))
+    assert of_type(tl, ft.Chip)  # still there to switch the filter off
 
 
 def test_memory_card_shows_photo_strip_and_overflow(state, make_memory, sample_png):
