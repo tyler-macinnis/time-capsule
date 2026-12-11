@@ -416,7 +416,10 @@ class TimeCapsuleApp:
         except storage.BackupError:
             message = "That file is not a Time Capsule backup; nothing was changed"
         except OSError:
-            message = "Restore failed partway; try restoring the backup again"
+            message = (
+                "Could not restore. Close any other Time Capsule window, let a "
+                "question in Ask your memories finish, then try again"
+            )
         self.state = AppState()
         self.state.search = self.search_field.value or ""
         self._apply_settings()

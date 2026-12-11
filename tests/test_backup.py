@@ -132,6 +132,32 @@ def test_restore_that_cannot_move_old_photos_changes_nothing(
     assert os.path.exists(storage.photo_path(kept))
 
 
+def test_restore_while_the_database_is_open_keeps_the_photos(
+    db, make_memory, sample_png, tmp_path
+):
+    backup = str(tmp_path / "backup.zip")
+    storage.create_backup(backup)
+    kept = storage.import_photo(sample_png)
+    db.upsert_memory(make_memory(title="Precious", photos=[kept]))
+    db.close()
+
+    # e.g. a question in Ask your memories still running, or a second window.
+    # Windows refuses to delete or rename a database file someone has open.
+    other = Database()
+    try:
+        with pytest.raises(OSError):
+            storage.restore_backup(backup)
+    finally:
+        other.close()
+
+    reopened = Database()
+    try:
+        assert [m.title for m in reopened.list_memories()] == ["Precious"]
+    finally:
+        reopened.close()
+    assert os.path.exists(storage.photo_path(kept))
+
+
 def test_failed_backup_keeps_the_previous_file(db, sample_png, tmp_path, monkeypatch):
     storage.import_photo(sample_png)
     dest = tmp_path / "backup.zip"
