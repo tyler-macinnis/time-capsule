@@ -141,7 +141,7 @@ def test_restore_while_the_database_is_open_keeps_the_photos(
     db.upsert_memory(make_memory(title="Precious", photos=[kept]))
     db.close()
 
-    # e.g. a question in Ask your memories still running, or a second window.
+    # e.g. a second Time Capsule window.
     # Windows refuses to delete or rename a database file someone has open.
     other = Database()
     try:

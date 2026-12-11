@@ -36,9 +36,10 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 
 [Files]
 Source: "..\dist\{#MyAppExeName}"; DestDir: "{app}"; Flags: ignoreversion
-; Anthropic's ant CLI and its licenses, for "Sign in with Anthropic".
-; build_release.py downloads them into dist\ant.
-Source: "..\dist\ant\*"; DestDir: "{app}\ant"; Flags: ignoreversion
+
+[InstallDelete]
+; The ant CLI that versions before 3.11.0 shipped for "Sign in with Anthropic".
+Type: filesandordirs; Name: "{app}\ant"
 
 [Icons]
 Name: "{userprograms}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"

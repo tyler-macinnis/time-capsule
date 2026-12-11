@@ -44,13 +44,12 @@ every launch, and a stats dashboard.
 | 🖼️ | **Gallery** | Every photo in one grid, with a full-size viewer |
 | 📊 | **Stats** | Days of history, memories by category, upcoming anniversaries |
 | ✨ | **On This Day** | A surprise greeting when a memory's anniversary is today |
-| 💬 | **Ask your memories** | Ask "When did we go to the beach?" and get a short answer that cites the memories it came from, produced on your own computer by a local model, or by Claude if you opt in |
 | 📷 | **Photos** | Attach any number of pictures to a memory; thumbnails are generated automatically |
 | 🎨 | **Appearance** | Sixteen color presets or any hex color for both the accent and the highlight, in light, dark, or follow-the-system mode |
 | 💾 | **Backup** | One-file backup and restore of everything: a zip with your photos and a readable `backup.json` |
 | 🗄️ | **SQLite storage** | All data in a per-user database under `%APPDATA%\TimeCapsule` |
 | 🚀 | **Installer & updates** | Per-user Inno Setup installer (no admin) and a built-in update check against GitHub releases |
-| 📱 | **Android** | The same journal built as an `.apk` for your phone: everything except Ask your memories |
+| 📱 | **Android** | The same journal built as an `.apk` for your phone |
 
 ## Installing
 
