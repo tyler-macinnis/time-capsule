@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.10.1] - 2026-12-11
+
 ### Changed in 3.10.1
 
 - **The Windows app is about 5 MB smaller** (74 MB instead of 80 MB): it no
