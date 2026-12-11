@@ -34,6 +34,9 @@ def build_exe() -> None:
             "res/time.ico",
             "--add-data",
             "res;res",
+            # The notes the app shows once after an update.
+            "--add-data",
+            "CHANGELOG.md;res",
             "--product-name",
             "Time Capsule",
             # About 4 MB that only httpx's command-line tool uses; the app
@@ -93,13 +96,14 @@ def build_apk(version: str) -> None:
     refuses to update it with an APK built anywhere else. See "Building the
     Android app" in docs/developer-guide.md.
     """
-    # flet build packages src/ only, so the app's image goes along as its
-    # assets folder; icon.png there becomes the launcher icon.
+    # flet build packages src/ only, so the app's image and changelog go
+    # along as its assets folder; icon.png there becomes the launcher icon.
     assets = os.path.join(ROOT, "src", "assets")
     os.makedirs(assets, exist_ok=True)
     image = os.path.join(ROOT, "res", "time.png")
     for name in ("time.png", "icon.png"):
         shutil.copyfile(image, os.path.join(assets, name))
+    shutil.copyfile(os.path.join(ROOT, "CHANGELOG.md"), os.path.join(assets, "CHANGELOG.md"))
     subprocess.run(
         [
             sys.executable,
