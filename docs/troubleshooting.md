@@ -47,11 +47,6 @@ timeline's "+N" count still includes it.
 To fix it, open the memory, remove the photo, and add it again from the
 full-size file in `photos\`. This creates a new thumbnail.
 
-## Ask your memories does not answer
-
-The message in the dialog says what went wrong. See
-[If it does not work](user-guide.md#if-it-does-not-work) in the user guide.
-
 ## Update check problems
 
 - **"Could not reach GitHub to check for updates"**: you are offline, or a
