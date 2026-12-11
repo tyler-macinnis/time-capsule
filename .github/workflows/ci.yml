@@ -37,3 +37,7 @@ jobs:
           name: Time-Capsule-windows
           path: dist/*.exe
           retention-days: 14
+
+  android:
+    uses: ./.github/workflows/android.yml
+    secrets: inherit

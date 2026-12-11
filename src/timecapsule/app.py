@@ -14,7 +14,14 @@ from . import APP_NAME, VERSION, storage, updates
 from .models import Memory
 from .state import AppState
 from .storage import res_path
-from .theme import accent, apply_theme, set_accent, set_highlight, theme_mode
+from .theme import (
+    accent,
+    apply_theme,
+    set_accent,
+    set_compact,
+    set_highlight,
+    theme_mode,
+)
 from .views.ask_dialog import AskDialog
 from .views.gallery import build_gallery
 from .views.memory_dialog import CategoryManager, MemoryDialog, confirm_delete
@@ -30,12 +37,18 @@ class TimeCapsuleApp:
         self.state = AppState()
         self.tab_index = 0
 
+        # A phone gets a bottom bar and narrower views. It has no Ask your
+        # memories: neither Ollama nor Anthropic's sign-in tool runs there.
+        self.mobile = bool(page.platform and page.platform.is_mobile())
+        set_compact(self.mobile)
+
         page.title = f"{APP_NAME} v{VERSION}"
-        page.window.min_width = 760
-        page.window.min_height = 560
-        icon = res_path("time.ico")
-        if os.path.exists(icon):
-            page.window.icon = icon
+        if not self.mobile:
+            page.window.min_width = 760
+            page.window.min_height = 560
+            icon = res_path("time.ico")
+            if os.path.exists(icon):
+                page.window.icon = icon
         self._apply_settings()
 
         self.file_picker = ft.FilePicker()
@@ -46,35 +59,87 @@ class TimeCapsuleApp:
             prefix_icon=ft.Icons.SEARCH,
             border_radius=24,
             dense=True,
-            width=280,
+            width=None if self.mobile else 280,
             on_change=self._on_search,
         )
 
-        self.rail = ft.NavigationRail(
-            selected_index=0,
-            label_type=ft.NavigationRailLabelType.ALL,
-            min_width=88,
-            destinations=[
-                ft.NavigationRailDestination(
-                    icon=ft.Icons.TIMELINE_OUTLINED,
-                    selected_icon=ft.Icons.TIMELINE,
-                    label="Timeline",
-                ),
-                ft.NavigationRailDestination(
-                    icon=ft.Icons.PHOTO_LIBRARY_OUTLINED,
-                    selected_icon=ft.Icons.PHOTO_LIBRARY,
-                    label="Gallery",
-                ),
-                ft.NavigationRailDestination(
-                    icon=ft.Icons.FAVORITE_OUTLINE,
-                    selected_icon=ft.Icons.FAVORITE,
-                    label="Stats",
-                ),
-            ],
-            on_change=self._on_nav,
-        )
+        tabs = [
+            (ft.Icons.TIMELINE_OUTLINED, ft.Icons.TIMELINE, "Timeline"),
+            (ft.Icons.PHOTO_LIBRARY_OUTLINED, ft.Icons.PHOTO_LIBRARY, "Gallery"),
+            (ft.Icons.FAVORITE_OUTLINE, ft.Icons.FAVORITE, "Stats"),
+        ]
+        if self.mobile:
+            self.nav = ft.NavigationBar(
+                selected_index=0,
+                destinations=[
+                    ft.NavigationBarDestination(icon=i, selected_icon=s, label=label)
+                    for i, s, label in tabs
+                ],
+                on_change=self._on_nav,
+            )
+        else:
+            self.nav = ft.NavigationRail(
+                selected_index=0,
+                label_type=ft.NavigationRailLabelType.ALL,
+                min_width=88,
+                destinations=[
+                    ft.NavigationRailDestination(icon=i, selected_icon=s, label=label)
+                    for i, s, label in tabs
+                ],
+                on_change=self._on_nav,
+            )
 
         self.content = ft.Container(expand=True)
+
+        menu = [
+            ft.PopupMenuItem(
+                content="Manage categories",
+                icon=ft.Icons.LABEL_OUTLINE,
+                on_click=lambda _: CategoryManager(
+                    self.page, self.state, self.refresh
+                ).open(),
+            ),
+            ft.PopupMenuItem(
+                content="Appearance",
+                icon=ft.Icons.PALETTE_OUTLINED,
+                on_click=lambda _: ThemeDialog(
+                    self.page, self.state, self._on_theme_change
+                ).open(),
+            ),
+            ft.PopupMenuItem(),
+            ft.PopupMenuItem(
+                content="Check for updates",
+                icon=ft.Icons.SYSTEM_UPDATE_ALT,
+                on_click=self._manual_update_check,
+            ),
+            ft.PopupMenuItem(
+                content="Back up everything",
+                icon=ft.Icons.BACKUP_OUTLINED,
+                on_click=self._backup,
+            ),
+            ft.PopupMenuItem(
+                content="Restore from backup",
+                icon=ft.Icons.RESTORE,
+                on_click=self._restore,
+            ),
+            ft.PopupMenuItem(),
+            ft.PopupMenuItem(
+                content="About",
+                icon=ft.Icons.INFO_OUTLINE,
+                on_click=lambda _: self._about(),
+            ),
+        ]
+        if not self.mobile:
+            menu[:0] = [
+                ft.PopupMenuItem(
+                    content="Ask your memories",
+                    icon=ft.Icons.AUTO_AWESOME,
+                    on_click=lambda _: AskDialog(
+                        self.page, self.state, self._open_memory
+                    ).open(),
+                ),
+                ft.PopupMenuItem(),
+            ]
 
         page.appbar = ft.AppBar(
             leading=ft.Icon(ft.Icons.HOURGLASS_TOP, color=accent()),
@@ -92,60 +157,14 @@ class TimeCapsuleApp:
             ),
             center_title=False,
             actions=[
-                self.search_field,
+                # The search box does not fit a phone's app bar: it goes below.
+                *([] if self.mobile else [self.search_field]),
                 ft.IconButton(
                     icon=ft.Icons.BRIGHTNESS_6,
                     tooltip="Toggle light/dark",
                     on_click=self._toggle_theme,
                 ),
-                ft.PopupMenuButton(
-                    items=[
-                        ft.PopupMenuItem(
-                            content="Ask your memories",
-                            icon=ft.Icons.AUTO_AWESOME,
-                            on_click=lambda _: AskDialog(
-                                self.page, self.state, self._open_memory
-                            ).open(),
-                        ),
-                        ft.PopupMenuItem(),
-                        ft.PopupMenuItem(
-                            content="Manage categories",
-                            icon=ft.Icons.LABEL_OUTLINE,
-                            on_click=lambda _: CategoryManager(
-                                self.page, self.state, self.refresh
-                            ).open(),
-                        ),
-                        ft.PopupMenuItem(
-                            content="Appearance",
-                            icon=ft.Icons.PALETTE_OUTLINED,
-                            on_click=lambda _: ThemeDialog(
-                                self.page, self.state, self._on_theme_change
-                            ).open(),
-                        ),
-                        ft.PopupMenuItem(),
-                        ft.PopupMenuItem(
-                            content="Check for updates",
-                            icon=ft.Icons.SYSTEM_UPDATE_ALT,
-                            on_click=self._manual_update_check,
-                        ),
-                        ft.PopupMenuItem(
-                            content="Back up everything",
-                            icon=ft.Icons.BACKUP_OUTLINED,
-                            on_click=self._backup,
-                        ),
-                        ft.PopupMenuItem(
-                            content="Restore from backup",
-                            icon=ft.Icons.RESTORE,
-                            on_click=self._restore,
-                        ),
-                        ft.PopupMenuItem(),
-                        ft.PopupMenuItem(
-                            content="About",
-                            icon=ft.Icons.INFO_OUTLINE,
-                            on_click=lambda _: self._about(),
-                        ),
-                    ]
-                ),
+                ft.PopupMenuButton(items=menu),
             ],
         )
 
@@ -156,13 +175,29 @@ class TimeCapsuleApp:
             on_click=lambda _: self._open_memory(None),
         )
 
-        page.add(
-            ft.Row(
-                [self.rail, ft.VerticalDivider(width=1), self.content],
-                expand=True,
-                spacing=0,
+        if self.mobile:
+            page.navigation_bar = self.nav
+            page.add(
+                ft.Column(
+                    [
+                        ft.Container(
+                            self.search_field,
+                            padding=ft.Padding.only(left=12, right=12, top=8),
+                        ),
+                        self.content,
+                    ],
+                    expand=True,
+                    spacing=0,
+                )
             )
-        )
+        else:
+            page.add(
+                ft.Row(
+                    [self.nav, ft.VerticalDivider(width=1), self.content],
+                    expand=True,
+                    spacing=0,
+                )
+            )
         self.refresh()
         maybe_show_dialog(page, self.state)
         if self.state.settings.get("update_check", "on") != "off":
@@ -202,7 +237,7 @@ class TimeCapsuleApp:
         self.state.search = e.control.value
         if self.tab_index != 0:
             self.tab_index = 0
-            self.rail.selected_index = 0
+            self.nav.selected_index = 0
         self.refresh()
 
     def _toggle_theme(self, _) -> None:
@@ -282,14 +317,14 @@ class TimeCapsuleApp:
             content=ft.Text(
                 f"Time Capsule {latest.lstrip('v')} is available — "
                 f"you have v{VERSION}.\n\n"
-                "Download the new installer from GitHub?"
+                "Download it from GitHub?"
             ),
             actions=[
                 ft.TextButton("Later", on_click=lambda _: self.page.pop_dialog()),
                 ft.FilledButton(
                     "Download",
                     on_click=lambda _: (
-                        webbrowser.open(updates.RELEASES_PAGE),
+                        self._open_releases_page(),
                         self.page.pop_dialog(),
                     ),
                 ),
@@ -297,9 +332,18 @@ class TimeCapsuleApp:
         )
         self.page.show_dialog(dlg)
 
+    def _open_releases_page(self) -> None:
+        if self.mobile:  # Python has no browser to call on a phone
+            self.page.run_task(ft.UrlLauncher().launch_url, updates.RELEASES_PAGE)
+        else:
+            webbrowser.open(updates.RELEASES_PAGE)
+
     # --------------------------------------------------------------- backup
 
     async def _backup(self) -> None:
+        if self.mobile:
+            await self._share_backup()
+            return
         path = await self.file_picker.save_file(
             dialog_title="Back up everything",
             file_name=f"time-capsule-backup-{date.today().isoformat()}.zip",
@@ -316,6 +360,22 @@ class TimeCapsuleApp:
             self._snack("Could not write the backup file")
             return
         self._snack("Backup saved, including photos")
+
+    async def _share_backup(self) -> None:
+        """Phone backup: Android cannot hand out a path to write to, so the
+        zip is made in the app's own folder and passed to the share sheet
+        (Drive, Quick Share to a PC, a file manager)."""
+        name = f"time-capsule-backup-{date.today().isoformat()}.zip"
+        tmp = os.path.join(storage.APP_DIR, name)
+        self._snack("Backing up…")
+        try:
+            await asyncio.to_thread(storage.create_backup, tmp)
+            await ft.Share().share_files([ft.ShareFile.from_path(tmp)])
+        except (OSError, sqlite3.Error):
+            self._snack("Could not write the backup file")
+        finally:
+            if os.path.exists(tmp):
+                os.remove(tmp)
 
     async def _restore(self) -> None:
         files = await self.file_picker.pick_files(

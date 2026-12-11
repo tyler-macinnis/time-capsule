@@ -2,3 +2,20 @@
 testpaths = ["tests"]
 pythonpath = ["src"]
 addopts = "-q"
+
+# The Android build (python build_release.py apk) reads everything below.
+# The Windows exe is built by flet pack, which ignores it.
+[tool.flet]
+product = "Time Capsule"
+artifact = "TimeCapsule"
+# Android tells apps apart by this id. Changing it makes a separate app that
+# cannot see the installed one's memories.
+bundle_id = "io.github.tylermacinnis.timecapsule"
+
+[tool.flet.app]
+path = "src"
+
+[tool.flet.android]
+# Only what runs on a phone: Ask your memories is desktop-only, so anthropic
+# stays out. flet must equal the pin in requirements.txt (a test checks).
+dependencies = ["flet==0.85.3", "pillow>=12.2"]

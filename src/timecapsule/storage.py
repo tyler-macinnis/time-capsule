@@ -20,8 +20,13 @@ SCHEMA_VERSION = 1
 
 
 def _default_app_dir() -> str:
-    """Per-user data directory: %APPDATA%\\TimeCapsule on Windows."""
-    base = os.environ.get("APPDATA") or os.path.join(os.path.expanduser("~"), ".config")
+    """Per-user data directory: %APPDATA%\\TimeCapsule on Windows, the app's
+    own data folder (which Flet names in the environment) on Android."""
+    base = (
+        os.environ.get("APPDATA")
+        or os.environ.get("FLET_APP_STORAGE_DATA")
+        or os.path.join(os.path.expanduser("~"), ".config")
+    )
     return os.path.join(base, "TimeCapsule")
 
 
@@ -40,6 +45,9 @@ if getattr(sys, "frozen", False):
 else:
     _SRC_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     RES_DIR = os.path.join(os.path.dirname(_SRC_DIR), "res")
+    if not os.path.isdir(RES_DIR):
+        # The Android build ships src/ only; build_release.py copies res/ here.
+        RES_DIR = os.path.join(_SRC_DIR, "assets")
 
 
 def res_path(name: str) -> str:
