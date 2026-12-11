@@ -48,7 +48,7 @@ every launch, and a stats dashboard.
 | 🎨 | **Appearance** | Sixteen color presets or any hex color for both the accent and the highlight, in light, dark, or follow-the-system mode |
 | 💾 | **Backup** | One-file backup and restore of everything: a zip with your photos and a readable `backup.json` |
 | 🗄️ | **SQLite storage** | All data in a per-user database under `%APPDATA%\TimeCapsule` |
-| 🚀 | **Installer & updates** | Per-user Inno Setup installer (no admin) and a built-in update check against GitHub releases |
+| 🚀 | **Installer & updates** | Per-user Inno Setup installer (no admin) and one-click updates from GitHub releases |
 | 📱 | **Android** | The same journal built as an `.apk` for your phone |
 
 ## Installing
