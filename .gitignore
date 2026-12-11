@@ -180,6 +180,7 @@ src/assets/
 # Android signing keys: never commit one
 *.p12
 *.jks
+*.pem
 
 # Github
 /.github/instructions
