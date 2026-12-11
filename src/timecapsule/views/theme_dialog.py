@@ -55,7 +55,8 @@ class ThemeDialog:
                     ft.Radio(value="light", label="Light"),
                     ft.Radio(value="dark", label="Dark"),
                     ft.Radio(value="system", label="System"),
-                ]
+                ],
+                wrap=True,
             ),
             on_change=self._mode_changed,
         )
@@ -77,6 +78,7 @@ class ThemeDialog:
                                 ft.FilledTonalButton("Apply", on_click=self._apply_hex),
                             ],
                             spacing=10,
+                            wrap=True,
                         ),
                         ft.Divider(),
                         ft.Text("Mode", weight=ft.FontWeight.BOLD),

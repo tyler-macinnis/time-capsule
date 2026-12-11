@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added in 3.10.0
+
+- **An Android app.** Each release now also has a `TimeCapsule-<version>.apk`
+  for a phone, with the timeline, gallery, stats, On this day, categories,
+  search, appearance, and backup. Tabs sit in a bottom bar, and
+  **Back up everything** opens the share sheet so the backup can go to a
+  cloud drive or your computer. Ask your memories stays on the computer:
+  neither Ollama nor Anthropic's sign-in tool runs on a phone. The phone and
+  the computer keep separate memories; move them with backup and restore.
+
 ## [3.9.0] - 2026-12-10
 
 ### Changed in 3.9.0

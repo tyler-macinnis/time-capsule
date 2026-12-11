@@ -195,3 +195,17 @@ def test_thumbnail_respects_exif_orientation(tmp_path):
 
     with Image.open(storage.thumb_path(name)) as thumb:
         assert thumb.height > thumb.width
+
+
+# ----------------------------------------------------------- data directory
+
+
+def test_data_directory_is_appdata_on_windows_and_flets_folder_on_android(
+    monkeypatch, tmp_path
+):
+    monkeypatch.setenv("APPDATA", str(tmp_path / "roaming"))
+    monkeypatch.setenv("FLET_APP_STORAGE_DATA", str(tmp_path / "phone"))
+    assert storage._default_app_dir() == str(tmp_path / "roaming" / "TimeCapsule")
+
+    monkeypatch.delenv("APPDATA")  # Android has none
+    assert storage._default_app_dir() == str(tmp_path / "phone" / "TimeCapsule")

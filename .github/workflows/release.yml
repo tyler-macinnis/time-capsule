@@ -17,6 +17,8 @@ permissions:
 jobs:
   release:
     runs-on: windows-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
 
     steps:
       - name: Checkout repository
@@ -99,3 +101,12 @@ jobs:
             --notes-file release_notes.md `
             "dist/TimeCapsule-Setup-$version.exe#TimeCapsule-Setup-$version.exe" `
             "dist/Time Capsule.exe#Time.Capsule.$version.portable.exe"
+
+  # Runs after the release exists, so an Android failure never blocks the
+  # Windows release: fix it and re-run this job to attach the APK.
+  android:
+    needs: release
+    uses: ./.github/workflows/android.yml
+    with:
+      release_tag: v${{ needs.release.outputs.version }}
+    secrets: inherit
