@@ -31,6 +31,7 @@ from .views.on_this_day import build_banner, maybe_show_dialog
 from .views.stats import build_stats
 from .views.theme_dialog import ThemeDialog
 from .views.timeline import build_timeline
+from .views.whats_new import WhatsNewDialog
 
 
 class TimeCapsuleApp:
@@ -194,6 +195,11 @@ class TimeCapsuleApp:
             )
         self.refresh()
         maybe_show_dialog(page, self.state)
+        last_run = self.state.settings.get("last_run_version")
+        if last_run != VERSION:
+            self.state.set_setting("last_run_version", VERSION)
+            if notes := updates.whats_new(last_run):
+                WhatsNewDialog(page, VERSION, notes).open()
         if self.state.settings.get("update_check", "on") != "off":
             page.run_task(self._startup_update_check)
 
