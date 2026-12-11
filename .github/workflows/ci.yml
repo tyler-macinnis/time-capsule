@@ -6,6 +6,11 @@ on:
   pull_request:
     branches: [main]
 
+# A new push to a pull request stops the run it replaces.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   test-and-build:
     runs-on: windows-latest
@@ -38,6 +43,9 @@ jobs:
           path: dist/*.exe
           retention-days: 14
 
+  # Only on pull requests: the push that merges one carries the same code,
+  # and the Release workflow builds the APK again for the tag.
   android:
+    if: github.event_name == 'pull_request'
     uses: ./.github/workflows/android.yml
     secrets: inherit
