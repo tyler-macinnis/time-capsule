@@ -12,7 +12,7 @@
 
 ## Global Constraints
 
-- Asset names as `release.yml` uploads them: `TimeCapsule-Setup-<v>.exe`, `Time.Capsule.<v>.portable.exe`, `TimeCapsule-<v>.apk` (`<v>` without `v`).
+- Asset names as `release.yml` uploads them: `TimeCapsule-Setup-<v>.exe`, `Time.Capsule.<v>.portable.exe`, `TimeCapsule-<v>.apk` (`<v>` without `v`). The portable one is the asset's label; its name is `Time.Capsule.exe`.
 - Never run a file whose SHA-256 doesn't equal the asset's `digest` (`"sha256:<hex>"`); missing digest = mismatch.
 - No new dependencies, no new Android permissions.
 - Blocking I/O off the UI thread via `asyncio.to_thread`.

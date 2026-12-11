@@ -18,7 +18,8 @@ OWNER_REPO = "tyler-macinnis/time-capsule"
 RELEASES_API = f"https://api.github.com/repos/{OWNER_REPO}/releases/latest"
 RELEASES_PAGE = f"https://github.com/{OWNER_REPO}/releases/latest"
 
-# The names .github/workflows/release.yml uploads; {v} is "3.12.0".
+# The names .github/workflows/release.yml uploads; {v} is "3.12.0". gh's
+# "file#name" upload sets the label, so an asset matches by name or label.
 ASSET_NAMES = {
     "installer": "TimeCapsule-Setup-{v}.exe",
     "portable": "Time.Capsule.{v}.portable.exe",
@@ -65,7 +66,10 @@ def fetch_latest_release(timeout: float = 5.0) -> dict | None:
 def find_asset(release: dict, kind: str) -> dict | None:
     """The release's file for 'installer', 'portable' or 'android'."""
     name = ASSET_NAMES[kind].format(v=release["tag_name"].lstrip("v"))
-    return next((a for a in release.get("assets", []) if a.get("name") == name), None)
+    return next(
+        (a for a in release.get("assets", []) if name in (a.get("name"), a.get("label"))),
+        None,
+    )
 
 
 def install_kind(
@@ -114,7 +118,11 @@ def swap_portable(new_path: str, exe_path: str) -> None:
     if os.path.exists(old):
         os.remove(old)
     os.rename(exe_path, old)
-    os.rename(new_path, exe_path)
+    try:
+        os.rename(new_path, exe_path)
+    except OSError:
+        os.rename(old, exe_path)  # never leave the user without an exe
+        raise
 
 
 def remove_old_exe(exe_path: str = sys.executable) -> None:
@@ -139,4 +147,5 @@ def launch(args: list[str]) -> None:
 
 def launch_installer(path: str) -> None:
     """Run the setup without questions; it reopens the app when done."""
-    launch([path, "/SILENT", "/SUPPRESSMSGBOXES", "/NORESTART"])
+    log = os.path.join(os.path.dirname(path), "TimeCapsule-update.log")
+    launch([path, "/SILENT", "/SUPPRESSMSGBOXES", "/NORESTART", f"/LOG={log}"])
