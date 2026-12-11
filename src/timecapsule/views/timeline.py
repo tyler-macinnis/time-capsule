@@ -134,7 +134,7 @@ def _thumb_strip(memory: Memory) -> ft.Control | None:
                 alignment=ft.Alignment.CENTER,
             )
         )
-    return ft.Row(thumbs, spacing=6)
+    return ft.Row(thumbs, spacing=6, run_spacing=6, wrap=True)  # wraps on a phone
 
 
 def memory_card(
@@ -180,6 +180,8 @@ def memory_card(
                 ft.Text(time_since(memory.day), size=12, italic=True, color=color),
             ],
             spacing=6,
+            run_spacing=0,
+            wrap=True,
         ),
     ]
     if memory.notes:

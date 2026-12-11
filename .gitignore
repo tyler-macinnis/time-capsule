@@ -174,5 +174,13 @@ cython_debug/
 important_dates.json
 categories.json
 
+# Copied from res/ by "python build_release.py apk"
+src/assets/
+
+# Android signing keys: never commit one
+*.p12
+*.jks
+*.pem
+
 # Github
 /.github/instructions

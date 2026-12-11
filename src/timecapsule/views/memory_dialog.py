@@ -121,7 +121,7 @@ class MemoryDialog:
                 content=ft.Column(
                     [
                         self.title_field,
-                        ft.Row([ft.Text("Date:"), self.date_btn]),
+                        ft.Row([ft.Text("Date:"), self.date_btn], wrap=True),
                         self.category_dd,
                         self.notes_field,
                         ft.Row(
