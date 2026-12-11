@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.12.0] - 2026-12-11
+
+### Added in 3.12.0
+
+- **The app updates itself.** Choosing **Update** in the update dialog now
+  downloads the new version, checks it against the checksum GitHub publishes,
+  installs it, and reopens the app, with no trip to the download page. The
+  installed app runs the new setup silently; the portable exe replaces itself.
+  On Android, the phone downloads the new `.apk` and you tap it to install.
+
 ## [3.11.0] - 2026-12-11
 
 ### Removed in 3.11.0
