@@ -69,7 +69,8 @@ timeline.
 
 ### Adding a memory
 
-1. Click the **+** button in the bottom-right corner.
+1. Click the **+** button at the top of the left-hand bar (on a phone, in
+   the bottom-right corner).
 2. Enter a title (required) and pick a date. The **Date** button opens a
    calendar: choose the month from the list, type the year, or use the
    arrows, then click the day. Any year works, so old birthdays and events
@@ -96,15 +97,16 @@ matching titles, notes, and categories.
 ## Categories
 
 Open **⋮ menu → Manage categories** to add or remove categories. Each
-category has a color, used for the memory card accent, the category chip, and
-the stats chart. Deleting a category keeps its memories; they become
+category has a color, used for the dot beside a memory on the timeline, the
+category chip, and the stats chart. Deleting a category keeps its memories; they become
 uncategorized.
 
 ## Appearance
 
 Open **⋮ menu → Appearance** to change the app's colors:
 
-- **Accent** colors buttons, year pills, and the app's overall tint.
+- **Accent** colors the buttons, the year headings, and the other touches of
+  color. The page itself stays a warm paper tone (charcoal in dark mode).
 - **Highlight** colors the sparkle on "On this day" and the Photos stat.
 
 Pick one of sixteen presets or type any hex color. **Reset colors** restores

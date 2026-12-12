@@ -7,45 +7,42 @@ from datetime import date
 import flet as ft
 
 from ..state import AppState
-from ..theme import accent, category_color, compact, highlight
+from ..theme import card, category_color, compact, highlight, list_padding
 from ..utils import time_since, upcoming_anniversaries
 
 
 def _stat_card(
     icon: str, label: str, value: str, color: str | None = None
 ) -> ft.Control:
-    color = color or accent()
-    return ft.Container(
-        content=ft.Column(
+    color = color or ft.Colors.PRIMARY
+    return card(
+        ft.Column(
             [
-                ft.Icon(icon, size=30, color=color),
-                ft.Text(value, size=24, weight=ft.FontWeight.BOLD),
-                ft.Text(
-                    label,
-                    size=12,
-                    color=ft.Colors.ON_SURFACE_VARIANT,
-                    text_align=ft.TextAlign.CENTER,
+                ft.Container(
+                    content=ft.Icon(icon, size=20, color=color),
+                    width=36,
+                    height=36,
+                    border_radius=10,
+                    bgcolor=ft.Colors.with_opacity(0.14, color),
+                    alignment=ft.Alignment.CENTER,
                 ),
+                ft.Text(value, size=26, weight=ft.FontWeight.W_800),
+                ft.Text(label, size=12, color=ft.Colors.ON_SURFACE_VARIANT),
             ],
-            horizontal_alignment=ft.CrossAxisAlignment.CENTER,
-            spacing=4,
+            spacing=6,
         ),
-        padding=8 if compact() else 20,
-        border_radius=14,
-        bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST,
+        padding=12 if compact() else 20,
         expand=True,
     )
 
 
 def _section(title: str, *controls: ft.Control) -> ft.Control:
-    return ft.Container(
-        content=ft.Column(
+    return card(
+        ft.Column(
             [ft.Text(title, size=16, weight=ft.FontWeight.BOLD), *controls],
-            spacing=10,
+            spacing=12,
         ),
         padding=20,
-        border_radius=14,
-        bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST,
     )
 
 
@@ -66,7 +63,15 @@ def build_stats(state: AppState) -> ft.Control:
             cards.insert(
                 0, _stat_card(ft.Icons.HISTORY, "Days of history", f"{span:,}")
             )
-    sections.append(ft.Row(cards, spacing=12))
+    # Equal heights, even when a label wraps on a phone.
+    sections.append(
+        ft.Row(
+            cards,
+            spacing=12,
+            intrinsic_height=True,
+            vertical_alignment=ft.CrossAxisAlignment.STRETCH,
+        )
+    )
 
     # ---- memories by category
     if state.memories:
@@ -74,7 +79,6 @@ def build_stats(state: AppState) -> ft.Control:
         for m in state.memories:
             counts[m.category or "(none)"] = counts.get(m.category or "(none)", 0) + 1
         max_count = max(counts.values())
-        label_w, bar_w = (90, 110) if compact() else (140, 360)
         bars = []
         for name, count in sorted(counts.items(), key=lambda kv: -kv[1]):
             color = category_color(state.categories, name)
@@ -84,18 +88,26 @@ def build_stats(state: AppState) -> ft.Control:
                         ft.Text(
                             name,
                             size=13,
-                            width=label_w,
+                            width=90 if compact() else 140,
                             overflow=ft.TextOverflow.ELLIPSIS,
                         ),
-                        ft.Container(
-                            width=max(20, bar_w * count / max_count),
-                            height=16,
-                            bgcolor=color,
-                            border_radius=8,
+                        ft.ProgressBar(
+                            value=count / max_count,
+                            color=color,
+                            bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST,
+                            bar_height=10,
+                            border_radius=5,
+                            expand=True,
                         ),
-                        ft.Text(str(count), size=13),
+                        ft.Text(
+                            str(count),
+                            size=13,
+                            weight=ft.FontWeight.W_600,
+                            width=24,
+                            text_align=ft.TextAlign.RIGHT,
+                        ),
                     ],
-                    spacing=10,
+                    spacing=12,
                 )
             )
         sections.append(_section("Memories by category", *bars))
@@ -125,7 +137,7 @@ def build_stats(state: AppState) -> ft.Control:
                         ft.Icon(
                             ft.Icons.CAKE if days_until == 0 else ft.Icons.EVENT,
                             size=18,
-                            color=accent()
+                            color=ft.Colors.PRIMARY
                             if days_until == 0
                             else ft.Colors.ON_SURFACE_VARIANT,
                         ),
@@ -141,4 +153,4 @@ def build_stats(state: AppState) -> ft.Control:
             )
         sections.append(_section("Upcoming anniversaries", *rows))
 
-    return ft.ListView(sections, spacing=14, padding=20, expand=True)
+    return ft.ListView(sections, spacing=14, padding=list_padding(), expand=True)

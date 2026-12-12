@@ -12,9 +12,11 @@ from ..theme import (
     GOLD,
     PRESETS,
     accent,
+    alert_dialog,
     apply_theme,
     highlight,
     is_valid_hex,
+    on_color,
     set_accent,
     set_highlight,
     theme_mode,
@@ -30,14 +32,13 @@ class ThemeDialog:
         self.on_change = on_change
         self.target = "accent"  # which color the swatches and hex field edit
 
-        self.target_group = ft.RadioGroup(
-            value=self.target,
-            content=ft.Row(
-                [
-                    ft.Radio(value="accent", label="Accent"),
-                    ft.Radio(value="highlight", label="Highlight"),
-                ]
-            ),
+        self.target_group = ft.SegmentedButton(
+            selected=[self.target],
+            segments=[
+                ft.Segment(value="accent", label="Accent"),
+                ft.Segment(value="highlight", label="Highlight"),
+            ],
+            show_selected_icon=False,  # the fill shows it; three must fit a phone
             on_change=self._target_changed,
         )
         self.swatch_row = ft.Row(wrap=True, spacing=10)
@@ -46,24 +47,24 @@ class ThemeDialog:
             value=accent(),
             width=200,
             max_length=7,
+            border_radius=12,
             on_submit=self._apply_hex,
         )
-        self.mode_group = ft.RadioGroup(
-            value=theme_mode(self.state.settings.get("theme_mode")).value,
-            content=ft.Row(
-                [
-                    ft.Radio(value="light", label="Light"),
-                    ft.Radio(value="dark", label="Dark"),
-                    ft.Radio(value="system", label="System"),
-                ],
-                wrap=True,
-            ),
+        self.mode_group = ft.SegmentedButton(
+            selected=[theme_mode(self.state.settings.get("theme_mode")).value],
+            segments=[
+                ft.Segment(value="light", label="Light"),
+                ft.Segment(value="dark", label="Dark"),
+                ft.Segment(value="system", label="System"),
+            ],
+            show_selected_icon=False,
             on_change=self._mode_changed,
         )
         self._rebuild_swatches()
 
-        self.dialog = ft.AlertDialog(
+        self.dialog = alert_dialog(
             modal=True,
+            scrollable=True,
             title=ft.Text("Appearance"),
             content=ft.Container(
                 width=460,
@@ -86,7 +87,6 @@ class ThemeDialog:
                     ],
                     tight=True,
                     spacing=12,
-                    scroll=ft.ScrollMode.AUTO,
                 ),
             ),
             actions=[
@@ -117,7 +117,7 @@ class ThemeDialog:
                             if selected
                             else None,
                             content=ft.Icon(
-                                ft.Icons.CHECK, color=ft.Colors.WHITE, size=20
+                                ft.Icons.CHECK, color=on_color(color), size=20
                             )
                             if selected
                             else None,
@@ -155,7 +155,7 @@ class ThemeDialog:
         self._refresh()
 
     def _target_changed(self, e: ft.ControlEvent) -> None:
-        self.target = e.control.value
+        self.target = e.control.selected[0]
         self.hex_field.value = self._current()
         self.hex_field.error = None
         self._rebuild_swatches()
@@ -172,7 +172,7 @@ class ThemeDialog:
         self._set_color(raw.upper())
 
     def _mode_changed(self, e: ft.ControlEvent) -> None:
-        mode = e.control.value
+        mode = e.control.selected[0]
         self.state.set_setting("theme_mode", mode)
         self.page.theme_mode = theme_mode(mode)
         self.page.update()
