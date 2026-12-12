@@ -7,6 +7,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.14.0] - 2026-12-11
+
+### Changed in 3.14.0
+
+- **A new look.** Time Capsule now sits on a warm paper background (warm
+  charcoal in dark mode) with softly raised cards, and your accent color is
+  kept for the things that matter: buttons, year headings, and how long ago
+  each memory was. Category names, stars, and colored text are easier to
+  read in both modes, whichever accent you pick.
+- **Roomier memory cards.** The date and the star, edit, and delete buttons
+  share the top line, so a memory's title gets a full line to itself. Long
+  titles no longer break into three lines on a phone.
+- **The + button heads the left-hand bar on Windows**, where it no longer
+  covers the last card. On Android it stays in the bottom-right corner, and
+  lists now scroll clear of it.
+- **Tidier dialogs.** The add and edit dialog, **Appearance**, and
+  **Categories** are only as tall as what they hold, their fields use the
+  full width, and **Appearance** switches color and mode with one click.
+
+### Fixed in 3.14.0
+
+- **The calendar fits a phone.** On Android the date picker's Saturday column
+  was cut off at the edge of the dialog. Every dialog now uses the width of
+  the screen, so the whole month shows.
+- The three totals at the top of **Stats** are the same height on a phone,
+  and the category bars now fill the width of the card.
+
 ## [3.13.0] - 2026-12-11
 
 ### Added in 3.13.0

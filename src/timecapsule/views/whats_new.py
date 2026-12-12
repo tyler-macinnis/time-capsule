@@ -5,6 +5,7 @@ from __future__ import annotations
 import flet as ft
 
 from .. import APP_NAME
+from ..theme import alert_dialog
 
 
 class WhatsNewDialog:
@@ -12,7 +13,7 @@ class WhatsNewDialog:
 
     def __init__(self, page: ft.Page, version: str, notes: str) -> None:
         self.page = page
-        self.dialog = ft.AlertDialog(
+        self.dialog = alert_dialog(
             title=ft.Text(f"What's new in {APP_NAME} {version}"),
             # A phone's dialog clamps this width to the screen.
             content=ft.Container(
