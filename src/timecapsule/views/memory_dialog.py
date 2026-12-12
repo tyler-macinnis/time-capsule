@@ -11,6 +11,7 @@ import flet as ft
 from .. import storage
 from ..models import Memory
 from ..state import AppState
+from ..theme import alert_dialog, compact
 from .date_dialog import DateDialog
 
 SWATCHES = [
@@ -32,7 +33,7 @@ SWATCHES = [
 def confirm_delete(page: ft.Page, memory: Memory, on_yes: Callable[[], None]) -> None:
     """Ask before deleting a memory; on yes, close the prompt and call on_yes."""
     page.show_dialog(
-        ft.AlertDialog(
+        alert_dialog(
             modal=True,
             title=ft.Text("Delete memory?"),
             content=ft.Text(f'"{memory.title}" and its photos will be removed.'),
@@ -76,6 +77,7 @@ class MemoryDialog:
             label="Title",
             value=memory.title if memory else "",
             autofocus=True,
+            border_radius=12,
         )
         self.notes_field = ft.TextField(
             label="Notes",
@@ -83,16 +85,20 @@ class MemoryDialog:
             multiline=True,
             min_lines=3,
             max_lines=6,
+            border_radius=12,
         )
         self.category_dd = ft.Dropdown(
             label="Category",
             value=memory.category if memory and memory.category else None,
             options=self._category_options(),
+            border_radius=12,
             expand=True,
         )
         self.date_btn = ft.OutlinedButton(
             content=self.day.strftime("%B %d, %Y"),
             icon=ft.Icons.CALENDAR_MONTH,
+            tooltip="Change the date",
+            height=48,
             on_click=self._pick_date,
         )
         self.photo_row = ft.Row(wrap=True, spacing=8)
@@ -113,16 +119,21 @@ class MemoryDialog:
                 ),
             )
 
-        self.dialog = ft.AlertDialog(
+        # The category sits in a row so that it fills the width, not the height.
+        if compact():  # side by side does not fit a phone
+            when = [self.date_btn, ft.Row([self.category_dd])]
+        else:
+            when = [ft.Row([self.date_btn, self.category_dd], spacing=12)]
+        self.dialog = alert_dialog(
             modal=True,
+            scrollable=True,  # only as tall as its content
             title=ft.Text("Edit memory" if memory else "New memory"),
             content=ft.Container(
                 width=520,
                 content=ft.Column(
                     [
                         self.title_field,
-                        ft.Row([ft.Text("Date:"), self.date_btn], wrap=True),
-                        self.category_dd,
+                        *when,
                         self.notes_field,
                         ft.Row(
                             [
@@ -132,14 +143,15 @@ class MemoryDialog:
                                     icon=ft.Icons.ADD_PHOTO_ALTERNATE,
                                     on_click=self._add_photos,
                                 ),
-                            ]
+                            ],
+                            alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
                         ),
                         self.photo_error,
                         self.photo_row,
                     ],
                     tight=True,
                     spacing=14,
-                    scroll=ft.ScrollMode.AUTO,
+                    horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
                 ),
             ),
             actions=actions,
@@ -294,13 +306,14 @@ class CategoryManager:
         self.state = state
         self.on_change = on_change
         self.selected_color = SWATCHES[0]
-        self.name_field = ft.TextField(label="New category", expand=True)
+        self.name_field = ft.TextField(label="New category", border_radius=12)
         self.swatch_row = ft.Row(wrap=True, spacing=6)
         self.list_col = ft.Column(spacing=6, tight=True)
         self._rebuild()
 
-        self.dialog = ft.AlertDialog(
+        self.dialog = alert_dialog(
             modal=True,
+            scrollable=True,
             title=ft.Text("Categories"),
             content=ft.Container(
                 width=440,
@@ -316,7 +329,7 @@ class CategoryManager:
                     ],
                     tight=True,
                     spacing=12,
-                    scroll=ft.ScrollMode.AUTO,
+                    horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
                 ),
             ),
             actions=[ft.TextButton("Done", on_click=self._close)],
