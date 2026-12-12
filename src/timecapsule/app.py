@@ -18,7 +18,7 @@ from .models import Memory
 from .state import AppState
 from .storage import res_path
 from .theme import (
-    accent,
+    alert_dialog,
     apply_theme,
     set_accent,
     set_compact,
@@ -65,7 +65,11 @@ class TimeCapsuleApp:
             prefix_icon=ft.Icons.SEARCH,
             border_radius=24,
             dense=True,
-            width=None if self.mobile else 280,
+            filled=True,
+            fill_color=ft.Colors.SURFACE_CONTAINER_HIGHEST,
+            border_color=ft.Colors.TRANSPARENT,
+            focused_border_color=ft.Colors.PRIMARY,
+            width=None if self.mobile else 320,
             on_change=self._on_search,
         )
 
@@ -74,7 +78,13 @@ class TimeCapsuleApp:
             (ft.Icons.PHOTO_LIBRARY_OUTLINED, ft.Icons.PHOTO_LIBRARY, "Gallery"),
             (ft.Icons.FAVORITE_OUTLINE, ft.Icons.FAVORITE, "Stats"),
         ]
+        fab = ft.FloatingActionButton(
+            icon=ft.Icons.ADD,
+            tooltip="Add a memory",
+            on_click=lambda _: self._open_memory(None),
+        )
         if self.mobile:
+            page.floating_action_button = fab
             self.nav = ft.NavigationBar(
                 selected_index=0,
                 destinations=[
@@ -88,6 +98,8 @@ class TimeCapsuleApp:
                 selected_index=0,
                 label_type=ft.NavigationRailLabelType.ALL,
                 min_width=88,
+                # On a desktop the add button heads the rail, clear of the cards.
+                leading=fab,
                 destinations=[
                     ft.NavigationRailDestination(icon=i, selected_icon=s, label=label)
                     for i, s, label in tabs
@@ -109,7 +121,7 @@ class TimeCapsuleApp:
                 content="Appearance",
                 icon=ft.Icons.PALETTE_OUTLINED,
                 on_click=lambda _: ThemeDialog(
-                    self.page, self.state, self._on_theme_change
+                    self.page, self.state, self.refresh
                 ).open(),
             ),
             ft.PopupMenuItem(),
@@ -137,7 +149,9 @@ class TimeCapsuleApp:
         ]
 
         page.appbar = ft.AppBar(
-            leading=ft.Icon(ft.Icons.HOURGLASS_TOP, color=accent()),
+            leading=ft.Icon(ft.Icons.HOURGLASS_TOP, color=ft.Colors.PRIMARY),
+            # Centers the icon over the rail on a desktop.
+            leading_width=None if self.mobile else 88,
             title=ft.Row(
                 [
                     ft.Text(APP_NAME, weight=ft.FontWeight.BOLD),
@@ -163,13 +177,6 @@ class TimeCapsuleApp:
             ],
         )
 
-        page.floating_action_button = ft.FloatingActionButton(
-            icon=ft.Icons.ADD,
-            tooltip="Add a memory",
-            bgcolor=accent(),
-            on_click=lambda _: self._open_memory(None),
-        )
-
         if self.mobile:
             page.navigation_bar = self.nav
             page.add(
@@ -187,11 +194,7 @@ class TimeCapsuleApp:
             )
         else:
             page.add(
-                ft.Row(
-                    [self.nav, ft.VerticalDivider(width=1), self.content],
-                    expand=True,
-                    spacing=0,
-                )
+                ft.Row([self.nav, self.content], expand=True, spacing=0)
             )
         self.refresh()
         maybe_show_dialog(page, self.state)
@@ -253,12 +256,6 @@ class TimeCapsuleApp:
         self.page.theme_mode = theme_mode(mode)
         self.page.update()
 
-    def _on_theme_change(self) -> None:
-        """Re-tint accent-colored chrome after the user picks a new theme."""
-        self.page.appbar.leading = ft.Icon(ft.Icons.HOURGLASS_TOP, color=accent())
-        self.page.floating_action_button.bgcolor = accent()
-        self.refresh()
-
     # -------------------------------------------------------------- dialogs
 
     def _open_memory(self, memory: Memory | None) -> None:
@@ -273,7 +270,7 @@ class TimeCapsuleApp:
         self._snack("Memory deleted")
 
     def _about(self) -> None:
-        dlg = ft.AlertDialog(
+        dlg = alert_dialog(
             title=ft.Text(f"{APP_NAME} v{VERSION}"),
             content=ft.Column(
                 [
@@ -317,7 +314,7 @@ class TimeCapsuleApp:
             self.page.pop_dialog()
             await self._install_update(release)
 
-        dlg = ft.AlertDialog(
+        dlg = alert_dialog(
             modal=True,
             title=ft.Text("Update available"),
             content=ft.Text(
@@ -355,7 +352,7 @@ class TimeCapsuleApp:
 
         bar = ft.ProgressBar(value=0, width=320)
         self.page.show_dialog(
-            ft.AlertDialog(
+            alert_dialog(
                 modal=True,
                 title=ft.Text("Downloading update…"),
                 content=bar,
@@ -436,7 +433,7 @@ class TimeCapsuleApp:
         if not files or not files[0].path:
             return
         path = files[0].path
-        confirm = ft.AlertDialog(
+        confirm = alert_dialog(
             modal=True,
             title=ft.Text("Restore this backup?"),
             content=ft.Text(
@@ -474,7 +471,7 @@ class TimeCapsuleApp:
         self.state = AppState()
         self.state.search = self.search_field.value or ""
         self._apply_settings()
-        self._on_theme_change()
+        self.refresh()
         self._snack(message)
 
 

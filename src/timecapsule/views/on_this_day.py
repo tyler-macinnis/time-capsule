@@ -10,7 +10,7 @@ import flet as ft
 from .. import storage
 from ..models import Memory
 from ..state import AppState
-from ..theme import accent, highlight
+from ..theme import CARD, accent, alert_dialog, card, highlight
 from ..utils import on_this_day, years_ago_text
 
 
@@ -48,11 +48,18 @@ def build_banner(
             ft.Container(
                 content=ft.Row(
                     [
-                        thumb or ft.Icon(ft.Icons.FAVORITE, color=accent(), size=28),
+                        thumb
+                        or ft.Icon(
+                            ft.Icons.FAVORITE, color=ft.Colors.PRIMARY, size=28
+                        ),
                         ft.Column(
                             [
                                 ft.Text(m.title, weight=ft.FontWeight.BOLD),
-                                ft.Text(years_ago_text(m.day), size=12, italic=True),
+                                ft.Text(
+                                    years_ago_text(m.day),
+                                    size=12,
+                                    color=ft.Colors.ON_SURFACE_VARIANT,
+                                ),
                             ],
                             spacing=2,
                             expand=True,
@@ -68,19 +75,15 @@ def build_banner(
             )
         )
 
-    return ft.Container(
-        content=ft.Column(rows, spacing=6),
+    return card(
+        ft.Column(rows, spacing=6),
         padding=14,
-        border_radius=12,
         gradient=ft.LinearGradient(
             begin=ft.Alignment.TOP_LEFT,
             end=ft.Alignment.BOTTOM_RIGHT,
-            colors=[
-                ft.Colors.with_opacity(0.25, accent()),
-                ft.Colors.SURFACE_CONTAINER_HIGHEST,
-            ],
+            colors=[ft.Colors.with_opacity(0.22, accent()), CARD],
         ),
-        border=ft.Border.all(1, ft.Colors.with_opacity(0.5, accent())),
+        border=ft.Border.all(1, ft.Colors.with_opacity(0.35, accent())),
     )
 
 
@@ -98,7 +101,7 @@ def maybe_show_dialog(page: ft.Page, state: AppState) -> None:
                 ft.Image(src=path, height=240, fit=ft.BoxFit.COVER, border_radius=10)
             )
     body.append(ft.Text(first.title, size=18, weight=ft.FontWeight.BOLD))
-    body.append(ft.Text(years_ago_text(first.day), italic=True, color=accent()))
+    body.append(ft.Text(years_ago_text(first.day), color=ft.Colors.PRIMARY))
     if first.notes:
         body.append(
             ft.Text(
@@ -114,7 +117,7 @@ def maybe_show_dialog(page: ft.Page, state: AppState) -> None:
             )
         )
 
-    dlg = ft.AlertDialog(
+    dlg = alert_dialog(
         title=ft.Row(
             [ft.Icon(ft.Icons.AUTO_AWESOME, color=highlight()), ft.Text("On this day…")],
             spacing=8,

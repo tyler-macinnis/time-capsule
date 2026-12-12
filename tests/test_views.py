@@ -486,6 +486,7 @@ def test_compact_date_dialog_fits_a_phone_and_keeps_every_control(compact):
 
     dlg = DateDialog(_stub_page(), date(2026, 12, 10), _noop)
 
+    assert dlg.dialog.inset_padding == 16  # the margin PHONE_DIALOG_WIDTH assumes
     assert dlg.dialog.content.width <= PHONE_DIALOG_WIDTH
     week = dlg.grid.controls[1]
     assert sum(c.width for c in week.controls) + 6 * week.spacing <= PHONE_DIALOG_WIDTH
