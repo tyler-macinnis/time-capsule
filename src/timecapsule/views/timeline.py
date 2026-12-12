@@ -19,7 +19,7 @@ import flet as ft
 from .. import storage
 from ..models import Memory
 from ..state import AppState
-from ..theme import accent, category_color, highlight
+from ..theme import card, category_color, highlight, list_padding
 from ..utils import time_since
 from .photo_viewer import PhotoViewer
 
@@ -55,30 +55,23 @@ def _rail_dot(color: str, top: float, size: int = DOT_SIZE) -> ft.Container:
 
 
 def _year_header(year: int) -> ft.Control:
-    """An accent-tinted year pill with a horizontal rule trailing off."""
-    pill = ft.Container(
-        content=ft.Text(
-            str(year),
-            size=15,
-            weight=ft.FontWeight.BOLD,
-            color=accent(),
-        ),
-        bgcolor=ft.Colors.with_opacity(0.12, accent()),
-        border=ft.Border.all(1, ft.Colors.with_opacity(0.45, accent())),
-        border_radius=20,
-        padding=ft.Padding.symmetric(horizontal=16, vertical=5),
-    )
+    """The year in large type with a horizontal rule trailing off."""
     return ft.Container(
         content=ft.Row(
             [
-                pill,
+                ft.Text(
+                    str(year),
+                    size=26,
+                    weight=ft.FontWeight.W_800,
+                    color=ft.Colors.PRIMARY,
+                ),
                 ft.Container(
                     height=1,
                     bgcolor=ft.Colors.OUTLINE_VARIANT,
                     expand=True,
                 ),
             ],
-            spacing=12,
+            spacing=14,
             vertical_alignment=ft.CrossAxisAlignment.CENTER,
         ),
         padding=ft.Padding.only(top=18, bottom=10),
@@ -93,6 +86,7 @@ def _month_label(month_name: str) -> ft.Control:
             size=11,
             weight=ft.FontWeight.W_600,
             color=ft.Colors.ON_SURFACE_VARIANT,
+            style=ft.TextStyle(letter_spacing=1.2),
         ),
         margin=ft.Margin.only(left=CONTENT_LEFT, top=4, bottom=8),
     )
@@ -162,92 +156,84 @@ def memory_card(
         state.toggle_favorite(memory)
         on_change()
 
-    body: list[ft.Control] = [
-        ft.Row(
-            [
-                ft.Text(
-                    memory.title,
-                    size=16,
-                    weight=ft.FontWeight.BOLD,
-                    expand=True,
-                ),
-                ft.IconButton(
-                    icon=ft.Icons.STAR if memory.favorite else ft.Icons.STAR_BORDER,
-                    icon_color=highlight() if memory.favorite else None,
-                    icon_size=18,
-                    tooltip="Unstar memory" if memory.favorite else "Star memory",
-                    on_click=toggle_star,
-                ),
-                ft.IconButton(
-                    icon=ft.Icons.EDIT_OUTLINED,
-                    icon_size=18,
-                    tooltip="Edit memory",
-                    on_click=lambda _: on_open(memory),
-                ),
-                ft.IconButton(
-                    icon=ft.Icons.DELETE_OUTLINE,
-                    icon_size=18,
-                    tooltip="Delete memory",
-                    on_click=lambda _: on_delete(memory),
-                ),
-            ],
-            spacing=0,
-        ),
-        ft.Row(
-            [
-                ft.Text(
-                    memory.day.strftime("%B %d, %Y"),
-                    size=12,
-                    color=ft.Colors.ON_SURFACE_VARIANT,
-                ),
-                ft.Text("\u00b7", size=12, color=ft.Colors.ON_SURFACE_VARIANT),
-                ft.Text(time_since(memory.day), size=12, italic=True, color=color),
-            ],
-            spacing=6,
-            run_spacing=0,
-            wrap=True,
-        ),
-    ]
+    muted = ft.Colors.ON_SURFACE_VARIANT
+    head = ft.Row(
+        [
+            ft.Text(
+                memory.day.strftime("%B %d, %Y"), size=12, color=muted, expand=True
+            ),
+            ft.IconButton(
+                icon=ft.Icons.STAR if memory.favorite else ft.Icons.STAR_BORDER,
+                icon_color=highlight() if memory.favorite else muted,
+                icon_size=18,
+                tooltip="Unstar memory" if memory.favorite else "Star memory",
+                on_click=toggle_star,
+            ),
+            ft.IconButton(
+                icon=ft.Icons.EDIT_OUTLINED,
+                icon_color=muted,
+                icon_size=18,
+                tooltip="Edit memory",
+                on_click=lambda _: on_open(memory),
+            ),
+            ft.IconButton(
+                icon=ft.Icons.DELETE_OUTLINE,
+                icon_color=muted,
+                icon_size=18,
+                tooltip="Delete memory",
+                on_click=lambda _: on_delete(memory),
+            ),
+        ],
+        spacing=0,
+    )
+    # The title and the age get a full line each, so neither wraps on a phone.
+    title = ft.Text(memory.title, size=18, weight=ft.FontWeight.BOLD)
+    since = ft.Text(
+        time_since(memory.day),
+        size=12,
+        weight=ft.FontWeight.W_600,
+        color=ft.Colors.PRIMARY,
+    )
+    body: list[ft.Control] = [ft.Column([head, title, since], spacing=2)]
     if memory.notes:
         body.append(
-            ft.Text(
-                memory.notes,
-                size=13,
-                max_lines=3,
-                overflow=ft.TextOverflow.ELLIPSIS,
-                color=ft.Colors.ON_SURFACE_VARIANT,
-            )
+            ft.Text(memory.notes, max_lines=3, overflow=ft.TextOverflow.ELLIPSIS)
         )
     strip = _thumb_strip(memory, on_open)
     if strip:
         body.append(strip)
     if memory.category:
+        # A tinted chip with a color dot: the name stays readable on any color.
         body.append(
             ft.Row(
                 [
                     ft.Container(
-                        content=ft.Text(
-                            memory.category,
-                            size=11,
-                            weight=ft.FontWeight.W_600,
-                            color=ft.Colors.WHITE,
+                        content=ft.Row(
+                            [
+                                ft.Container(
+                                    width=8, height=8, border_radius=4, bgcolor=color
+                                ),
+                                ft.Text(
+                                    memory.category,
+                                    size=11,
+                                    weight=ft.FontWeight.W_600,
+                                ),
+                            ],
+                            spacing=6,
+                            tight=True,
                         ),
-                        bgcolor=color,
+                        bgcolor=ft.Colors.with_opacity(0.14, color),
                         border_radius=20,
-                        padding=ft.Padding.symmetric(horizontal=10, vertical=3),
+                        padding=ft.Padding.symmetric(horizontal=10, vertical=4),
                     )
                 ]
             )
         )
-    return ft.Container(
-        content=ft.Column(body, spacing=6),
-        padding=ft.Padding.only(left=16, right=10, top=10, bottom=14),
-        border_radius=14,
-        bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST,
-        border=ft.Border.all(1, ft.Colors.with_opacity(0.06, ft.Colors.ON_SURFACE)),
+    return card(
+        ft.Column(body, spacing=10),
+        padding=ft.Padding.only(left=18, right=8, top=6, bottom=16),
         ink=True,
         on_click=lambda _: on_open(memory),
-        animate=ft.Animation(200, ft.AnimationCurve.EASE_OUT),
     )
 
 
@@ -273,27 +259,60 @@ def _timeline_entry(
     )
 
 
-def _empty_state(searching: bool, query: str, starred: bool = False) -> ft.Control:
-    if searching:
-        icon, text = ft.Icons.SEARCH_OFF, f"No memories match \u201c{query}\u201d"
-    elif starred:
-        icon, text = ft.Icons.STAR_BORDER, "No starred memories yet"
-    else:
-        icon, text = (
-            ft.Icons.FAVORITE_BORDER,
-            "No memories yet \u2014 add your first one with the + button",
-        )
+def empty_state(
+    icon: ft.IconData, title: str, hint: str, expand: bool = False
+) -> ft.Control:
+    """What a tab shows when it has nothing to list: what is missing, and what to do."""
     return ft.Container(
         content=ft.Column(
             [
-                ft.Icon(icon, size=64, color=ft.Colors.OUTLINE),
-                ft.Text(text, color=ft.Colors.OUTLINE),
+                ft.Container(
+                    content=ft.Icon(icon, size=36, color=ft.Colors.PRIMARY),
+                    width=80,
+                    height=80,
+                    border_radius=40,
+                    bgcolor=ft.Colors.with_opacity(0.1, ft.Colors.PRIMARY),
+                    alignment=ft.Alignment.CENTER,
+                ),
+                ft.Text(
+                    title,
+                    size=16,
+                    weight=ft.FontWeight.W_600,
+                    text_align=ft.TextAlign.CENTER,
+                ),
+                ft.Text(
+                    hint,
+                    color=ft.Colors.ON_SURFACE_VARIANT,
+                    text_align=ft.TextAlign.CENTER,
+                ),
             ],
             horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+            alignment=ft.MainAxisAlignment.CENTER,
             spacing=12,
         ),
         alignment=ft.Alignment.CENTER,
         padding=60,
+        expand=expand,
+    )
+
+
+def _no_memories(query: str, starred: bool) -> ft.Control:
+    if query:
+        return empty_state(
+            ft.Icons.SEARCH_OFF,
+            f"No memories match \u201c{query}\u201d",
+            "Try another word, or clear the search.",
+        )
+    if starred:
+        return empty_state(
+            ft.Icons.STAR_BORDER,
+            "No starred memories yet",
+            "Tap the star on a memory to keep it here.",
+        )
+    return empty_state(
+        ft.Icons.AUTO_STORIES_OUTLINED,
+        "No memories yet",
+        "Add your first one with the + button.",
     )
 
 
@@ -344,7 +363,7 @@ def build_timeline(
             )
         )
     if not memories:
-        controls.append(_empty_state(bool(query), query, state.favorites_only))
+        controls.append(_no_memories(query, state.favorites_only))
     year: int | None = None
     month: int | None = None
     for m in memories:
@@ -356,4 +375,4 @@ def build_timeline(
             month = m.day.month
             controls.append(_month_label(m.day.strftime("%B")))
         controls.append(_timeline_entry(m, state, on_open, on_delete, on_change))
-    return ft.ListView(controls, spacing=0, padding=20, expand=True)
+    return ft.ListView(controls, spacing=0, padding=list_padding(), expand=True)

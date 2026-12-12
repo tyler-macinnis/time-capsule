@@ -8,7 +8,7 @@ from datetime import date
 
 import flet as ft
 
-from ..theme import compact
+from ..theme import alert_dialog, compact
 
 CELL_W, CELL_H, GAP = 64, 48, 4
 # shortcut: seven of these fit a 360px-wide phone, the narrowest common size;
@@ -92,7 +92,7 @@ class DateDialog:
             ],
             spacing=GAP,
         )
-        self.dialog = ft.AlertDialog(
+        self.dialog = alert_dialog(
             content=ft.Container(
                 width=7 * self.cell_w + 6 * GAP,
                 content=ft.Column([header, weekdays, self.grid], tight=True, spacing=8),
