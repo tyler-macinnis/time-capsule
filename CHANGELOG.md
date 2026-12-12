@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.14.0] - 2026-12-11
+
 ### Changed in 3.14.0
 
 - **A new look.** Time Capsule now sits on a warm paper background (warm
