@@ -43,8 +43,12 @@ Dependencies point one way: `views` → `state` → `storage`.
   `(page, state, ..., on_done)` with an `open()` method.
 - **`theme.py`** holds the accent and highlight as module globals, read
   through `accent()` and `highlight()` while a view is being built. A color
-  change shows up only after `TimeCapsuleApp._on_theme_change()` re-tints the
-  chrome and refreshes.
+  change shows up only after `apply_theme()` rebuilds the page theme (the
+  chrome reads its colors from it) and `TimeCapsuleApp.refresh()` redraws the
+  tab. `accent()` is for fills; text and icons on a surface use
+  `ft.Colors.PRIMARY`, which keeps its contrast in both modes. Cards are built
+  with `theme.card()`, and dialogs with `theme.alert_dialog()`: it adds the
+  phone margin, which Flet 0.85.3 ignores when it is set on the theme.
 
 Rules that span files:
 

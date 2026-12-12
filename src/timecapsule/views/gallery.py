@@ -10,7 +10,9 @@ import flet as ft
 from .. import storage
 from ..models import Memory
 from ..state import AppState
+from ..theme import RADIUS, list_padding
 from .photo_viewer import PhotoViewer
+from .timeline import empty_state
 
 
 def build_gallery(
@@ -20,23 +22,10 @@ def build_gallery(
 ) -> ft.Control:
     photos = state.all_photos()
     if not photos:
-        return ft.Container(
-            content=ft.Column(
-                [
-                    ft.Icon(
-                        ft.Icons.PHOTO_LIBRARY_OUTLINED,
-                        size=64,
-                        color=ft.Colors.OUTLINE,
-                    ),
-                    ft.Text(
-                        "No photos yet — attach some to a memory",
-                        color=ft.Colors.OUTLINE,
-                    ),
-                ],
-                horizontal_alignment=ft.CrossAxisAlignment.CENTER,
-                spacing=12,
-            ),
-            alignment=ft.Alignment.CENTER,
+        return empty_state(
+            ft.Icons.PHOTO_LIBRARY_OUTLINED,
+            "No photos yet",
+            "Attach some to a memory and they show up here.",
             expand=True,
         )
 
@@ -44,11 +33,11 @@ def build_gallery(
     tiles = [
         ft.Container(
             content=ft.Image(
-                src=storage.thumb_path(name), fit=ft.BoxFit.COVER, border_radius=10
+                src=storage.thumb_path(name), fit=ft.BoxFit.COVER, border_radius=RADIUS
             ),
             tooltip=memory.title,
             ink=True,
-            border_radius=10,
+            border_radius=RADIUS,
             on_click=lambda _, i=i: PhotoViewer(
                 page, shown, i, on_open_memory
             ).open(),
@@ -59,9 +48,9 @@ def build_gallery(
     return ft.GridView(
         tiles,
         expand=True,
-        max_extent=180,
-        spacing=10,
-        run_spacing=10,
-        padding=20,
+        max_extent=200,
+        spacing=12,
+        run_spacing=12,
+        padding=list_padding(),
         child_aspect_ratio=1,
     )

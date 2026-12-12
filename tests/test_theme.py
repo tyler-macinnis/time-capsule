@@ -64,6 +64,26 @@ def test_category_color_lookup_and_fallback():
     assert category_color(categories, "") == FALLBACK_CATEGORY_COLOR
 
 
+@pytest.mark.parametrize(
+    ("fill", "icon"),
+    [("#E91E63", "#FFFFFF"), ("#3F51B5", "#FFFFFF"), ("#FFB300", "#000000")],
+)
+def test_on_color_keeps_an_icon_readable_on_its_fill(fill, icon):
+    assert theme.on_color(fill) == icon
+
+
+def test_apply_theme_builds_light_and_dark_around_the_accent():
+    from types import SimpleNamespace
+
+    set_accent("#0288D1")
+    page = SimpleNamespace()
+    theme.apply_theme(page)
+
+    assert page.theme.color_scheme_seed == page.dark_theme.color_scheme_seed == "#0288D1"
+    assert page.theme.scaffold_bgcolor != page.dark_theme.scaffold_bgcolor
+    assert page.theme.floating_action_button_theme.bgcolor == "#0288D1"
+
+
 def test_highlight_set_and_fallback():
     theme.set_highlight("#0288D1")
     assert theme.highlight() == "#0288D1"
