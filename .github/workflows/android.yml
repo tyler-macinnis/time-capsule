@@ -19,25 +19,26 @@ permissions:
 jobs:
   apk:
     runs-on: ubuntu-latest
-    env:
-      KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-      FLET_ANDROID_SIGNING_KEY_STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-      FLET_ANDROID_SIGNING_KEY_ALIAS: timecapsule
-      RELEASE_TAG: ${{ inputs.release_tag }}
 
+    # Only the steps that need the signing key get it: the others run
+    # third-party code.
     steps:
       # A release signed with a throwaway key could never be updated in place.
       - name: Refuse to release without the signing key
-        if: env.RELEASE_TAG != '' && env.KEYSTORE_BASE64 == ''
+        if: inputs.release_tag != ''
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
         run: |
-          echo "::error::Add the ANDROID_KEYSTORE_BASE64 and ANDROID_KEYSTORE_PASSWORD secrets (see Signing in docs/developer-guide.md), then re-run this job."
-          exit 1
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "::error::Add the ANDROID_KEYSTORE_BASE64 and ANDROID_KEYSTORE_PASSWORD secrets (see Signing in docs/developer-guide.md), then re-run this job."
+            exit 1
+          fi
 
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
           python-version: "3.14"
           cache: pip
@@ -47,19 +48,28 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
-      # Without the secrets (a pull request from a fork) the APK is signed
-      # with the runner's debug key, which is fine for trying it out.
+      # Without the secrets (a pull request: CI does not pass them) the APK is
+      # signed with the runner's debug key, which is fine for trying it out.
       - name: Set up the signing key
-        if: env.KEYSTORE_BASE64 != ''
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
         run: |
+          [ -n "$KEYSTORE_BASE64" ] || exit 0
           echo "$KEYSTORE_BASE64" | base64 --decode --ignore-garbage > "$RUNNER_TEMP/timecapsule.p12"
           echo "FLET_ANDROID_SIGNING_KEY_STORE=$RUNNER_TEMP/timecapsule.p12" >> "$GITHUB_ENV"
 
       - name: Build APK
+        env:
+          FLET_ANDROID_SIGNING_KEY_STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          FLET_ANDROID_SIGNING_KEY_ALIAS: timecapsule
         run: python build_release.py apk
 
+      - name: Delete the signing key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/timecapsule.p12"
+
       - name: Upload build artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: Time-Capsule-android
           path: dist/*.apk

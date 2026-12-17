@@ -5,18 +5,19 @@ on:
     tags:
       - "v*.*.*"
 
+# The build installs third-party packages, so it gets no write access.
 permissions:
-  contents: write
+  contents: read
 
 jobs:
-  release:
+  build:
     runs-on: windows-latest
     outputs:
       version: ${{ steps.version.outputs.version }}
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Resolve version
         id: version
@@ -61,7 +62,7 @@ jobs:
           Write-Host "Release notes:`n$notes"
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
           python-version: "3.14"
           cache: pip
@@ -77,40 +78,63 @@ jobs:
       - name: Build executable
         run: python build_release.py
 
+      - name: Upload the release files
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: Time-Capsule-release
+          path: |
+            release_notes.md
+            dist/*.exe
+          if-no-files-found: error
+          retention-days: 14
+
+  # Separate from the build so only this short job holds a write token.
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: Time-Capsule-release
       # The app finds its update by these asset names (ASSET_NAMES in
       # src/timecapsule/updates.py): rename one there too, or updates break.
       - name: Create GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
-        shell: pwsh
+          VERSION: ${{ needs.build.outputs.version }}
         run: |
-          $version = '${{ steps.version.outputs.version }}'
-          gh release create "v$version" `
-            --title "Time Capsule $version" `
-            --notes-file release_notes.md `
-            "dist/TimeCapsule-Setup-$version.exe#TimeCapsule-Setup-$version.exe" `
-            "dist/Time Capsule.exe#Time.Capsule.$version.portable.exe"
+          gh release create "v$VERSION" \
+            --repo "$GITHUB_REPOSITORY" \
+            --verify-tag \
+            --title "Time Capsule $VERSION" \
+            --notes-file release_notes.md \
+            "dist/TimeCapsule-Setup-$VERSION.exe#TimeCapsule-Setup-$VERSION.exe" \
+            "dist/Time Capsule.exe#Time.Capsule.$VERSION.portable.exe"
 
   # Runs after the release exists, so an Android failure never blocks the
   # Windows release: fix it and re-run the failed jobs to attach the APK.
   android:
-    needs: release
+    needs: [build, release]
     uses: ./.github/workflows/android.yml
     with:
-      release_tag: v${{ needs.release.outputs.version }}
+      release_tag: v${{ needs.build.outputs.version }}
     secrets: inherit
 
-  # Separate from the build so only this short job holds a write token.
+  # Separate from the Android build for the same reason as the release job.
   attach-apk:
-    needs: [release, android]
+    needs: [build, android]
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: Time-Capsule-android
           path: apk
       - name: Attach the APK to the release
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: v${{ needs.release.outputs.version }}
+          RELEASE_TAG: v${{ needs.build.outputs.version }}
         run: gh release upload "$RELEASE_TAG" apk/*.apk --repo "$GITHUB_REPOSITORY"
