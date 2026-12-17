@@ -1,5 +1,6 @@
 # Not flet[all]: its flet-web is a web server the exe would bundle unused.
 flet[cli,desktop]==0.85.3
-pillow>=12.2
-pyinstaller>=6.20,<7
-pytest>=8.4,<9
+# Exact versions, so a new upload to PyPI never enters a release unseen.
+pillow==13.0.0
+pyinstaller==6.22.3
+pytest==8.4.2

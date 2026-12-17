@@ -47,7 +47,8 @@ on your computer:
 
 - **CI** builds it for every pull request into `main`. Download the run's
   **Time-Capsule-android** artifact to try a change on a phone before it is
-  released.
+  released. It is signed with a debug key, so it does not install over the
+  released app: use **Android** below for that.
 - **Release** attaches `TimeCapsule-<version>.apk` to the GitHub release,
   after the Windows files. If the Android job fails, the Windows release is
   already published: fix the cause and re-run that job.
@@ -150,7 +151,7 @@ new version):
 6. Open a pull request from `main` into `develop` so the two branches match
    again.
 
-The workflow runs the tests, builds the executable and the installer, and
-publishes the release with both attached; a second job then attaches the
-APK. If a check fails, fix the version or changelog, then delete the tag and
+The workflow runs the tests and builds the executable and the installer; a
+second job publishes the release with both attached, and the last one attaches
+the APK. If a check fails, fix the version or changelog, then delete the tag and
 push it again on the fixed commit.
