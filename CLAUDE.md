@@ -12,7 +12,7 @@ Run these with the virtualenv's interpreter (`.venv\Scripts\python.exe`).
 ```powershell
 python src/main.py                                   # run the app
 python -m pytest                                     # all tests
-python -m pytest tests/test_storage.py -k backup     # one file, filtered by name
+python -m pytest tests/test_backup.py -k restore     # one file, filtered by name
 python -m pytest tests/test_state.py::test_name      # one test
 python build_release.py                              # dist/Time Capsule.exe, plus the installer if Inno Setup 6 is installed
 python build_release.py apk                          # dist/TimeCapsule-<version>.apk; normally left to the pipeline (locally the first run downloads several GB)
@@ -36,11 +36,12 @@ Dependencies point one way: `views` → `state` → `storage`.
   each of which writes through to the database. `update(memory)` persists a
   `Memory` the caller has already mutated in place.
 - **`app.py`** — `TimeCapsuleApp` is the shell. `refresh()` rebuilds the
-  current tab from scratch, so a view never updates itself in place: it calls
+  current tab from scratch, so a tab never updates itself in place: it calls
   the callback it was given and the shell redraws.
 - **`views/`** come in two shapes. Tabs are functions,
-  `build_*(state, callbacks) -> ft.Control`. Dialogs are classes taking
-  `(page, state, ..., on_done)` with an `open()` method.
+  `build_*(...) -> ft.Control`, given the state and the callbacks they need.
+  Dialogs are classes with an `open()` method, taking `page` first, then only
+  what they need: `state`, a value, a callback.
 - **`theme.py`** holds the accent and highlight as module globals, read
   through `accent()` and `highlight()` while a view is being built. A color
   change shows up only after `apply_theme()` rebuilds the page theme (the
